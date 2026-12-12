@@ -230,15 +230,35 @@ public class ToolWindowsTests
 
             if (language == "tr" && !dark)
             {
+                // A blank page after the selected (last) page, then a picture and another PDF's two pages dropped at the end.
+                Click(window.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(t => t.Text == AppHost.Get<ILocalizer>()["tool.organize.add_blank"])));
+                var cardsBefore = Cards();
+                Assert.Equal(5, cardsBefore);
+                var picture = Photo("Kroki.jpg", 900, 600);
+                var other = Pdf("Ek.pdf", 2);
+                // Started from the dispatcher, as a drop is, and awaited by pumping it (blocking would stop the work).
+                Task? adding = null;
+                Dispatcher.UIThread.Post(() => adding = window.InsertFilesAsync([picture, other, Path.Combine(Root, "notlar.txt")], at: 5));
+                Settle(() => adding is { IsCompleted: true });
+                for (var i = 0; i < 400 && Pictures(window) < 7; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(25); RenderTests.Pump(); }
+                Assert.True(Pictures(window) >= 7, "the added pages show their pictures");
+                Assert.Equal(8, Cards());
+                Assert.Equal(AppHost.Get<ILocalizer>()["tool.organize.skipped"], window.GetVisualDescendants().OfType<TextBlock>()
+                    .Select(t => t.Text).First(t => t == AppHost.Get<ILocalizer>()["tool.organize.skipped"]));
+                RenderTests.Save(window, "tool-organize-pdf-added-tr.png");
+
                 var primary = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == AppHost.Get<ILocalizer>()["tool.organize.run"]);
                 primary.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 var output = Path.Combine(Root, "Dilim", Path.GetFileName(file));
                 for (var i = 0; i < 200 && !File.Exists(output); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(25); }
                 Settle();
                 using var saved = PdfSharp.Pdf.IO.PdfReader.Open(output, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
-                // Pages 1, 2 (turned), 3, 3 — page 4 removed.
-                Assert.Equal(4, saved.PageCount);
+                // Pages 1, 2 (turned), 3, 3 — page 4 removed — a blank page, the picture and the other PDF's two pages.
+                Assert.Equal(8, saved.PageCount);
                 Assert.Equal(90, saved.Pages[1].Rotate);
+                Assert.Equal(saved.Pages[3].Width.Point, saved.Pages[4].Width.Point, 1);
+                Assert.Equal(Dilim.Engines.Pdf.PdfOrganizer.A4Height, saved.Pages[5].Width.Point, 1);
             }
             window.Close();
         }

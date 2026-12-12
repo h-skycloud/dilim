@@ -3,9 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Rectangle = Avalonia.Controls.Shapes.Rectangle;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dilim.App.Services;
 using Dilim.Core.Localization;
 using Dilim.Engines.Pdf;
 using Dilim.Engines.Tools;
@@ -14,7 +17,9 @@ namespace Dilim.App.Views.Tools;
 
 /// <summary>
 /// "Organize PDF": the pages of one PDF (or of several, one after another) as cards to drag into a new order, turn,
-/// duplicate or remove; "Reset order" brings the original back. The result is a new PDF; the originals stay as they are.
+/// duplicate or remove; "Reset order" brings the original back. Blank pages, pages of other PDFs and pictures can be added
+/// (the "Add pages" tile, the buttons on top, or dragging files onto the window). The result is a new PDF; the originals
+/// stay as they are.
 /// </summary>
 public sealed class PdfOrganizeTool : ToolShell
 {
@@ -22,7 +27,7 @@ public sealed class PdfOrganizeTool : ToolShell
     private const double ThumbWidth = 132, ThumbHeight = 172;
 
     /// <summary>One card: which page of which file, turned how far, with a key that stays with it through moves.</summary>
-    private sealed record Card(int Key, string File, int Page, int Rotation);
+    private sealed record Card(int Key, string File, int Page, int Rotation, PdfPageKind Kind = PdfPageKind.Pdf);
 
     private readonly IReadOnlyList<string> _files;
     private readonly List<Card> _original = [];
@@ -35,6 +40,7 @@ public sealed class PdfOrganizeTool : ToolShell
     private readonly TextBlock _count = new();
     private readonly Button _reset = new();
     private readonly CheckBox _sameWidth = new();
+    private readonly Border _surface = new();
     private (int Index, Point Start, PointerPressedEventArgs Press)? _press;
     private bool _dragging;
 
@@ -46,6 +52,11 @@ public sealed class PdfOrganizeTool : ToolShell
         Body = Build();
         Focusable = true;
         KeyDown += OnKey;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => _surface.Classes.Remove("over"));
+        AddHandler(DragDrop.DropEvent, OnDrop);
         _ = LoadPagesAsync();
     }
 
@@ -58,7 +69,10 @@ public sealed class PdfOrganizeTool : ToolShell
         _reset.Content = Loc["tool.organize.reset"];
         _reset.IsEnabled = false;
         _reset.Click += (_, _) => { _cards = _original.Select(c => c with { }).ToList(); _selected = null; Rebuild(); };
-        Grid.SetColumn(_reset, 1); head.Children.Add(_reset);
+        var blank = Labelled("Icon.Plus", Loc["tool.organize.add_blank"], () => InsertBlank());
+        var file = Labelled("Icon.ImagePlus", Loc["tool.organize.add_file"], () => _ = PickAsync());
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { blank, file, _reset } };
+        Grid.SetColumn(buttons, 1); head.Children.Add(buttons);
 
         _grid.PointerMoved += OnPointerMoved;
         _grid.PointerReleased += OnPointerReleased;
@@ -68,7 +82,10 @@ public sealed class PdfOrganizeTool : ToolShell
         note.Margin = new Thickness(28, 4, 0, 0);
         var options = new StackPanel { Margin = new Thickness(0, 18, 0, 0), Children = { new Border { Height = 1, Margin = new Thickness(0, 0, 0, 14) }.Also(b => b.Classes.Add("rule")), _sameWidth, note } };
         var keys = Note(Loc["tool.organize.keys"]);
-        return new StackPanel { Children = { head, _grid, options, keys } };
+        // The pages sit on a surface that lights up while files are dragged over the window.
+        _surface.Child = _grid;
+        _surface.Classes.Add("drop-surface");
+        return new StackPanel { Children = { head, _surface, options, keys } };
     }
 
     private async Task LoadPagesAsync()
@@ -96,6 +113,7 @@ public sealed class PdfOrganizeTool : ToolShell
     {
         _grid.Children.Clear();
         for (var i = 0; i < _cards.Count; i++) _grid.Children.Add(CardView(i));
+        _grid.Children.Add(AddTile());
         _count.Text = Loc.Format("tool.organize.count", _cards.Count);
         _reset.IsEnabled = !_cards.Select(c => (c.File, c.Page, c.Rotation)).SequenceEqual(_original.Select(c => (c.File, c.Page, c.Rotation)));
         PrimaryEnabled = _cards.Count > 0;
@@ -107,7 +125,16 @@ public sealed class PdfOrganizeTool : ToolShell
     {
         var card = _cards[index];
         Control picture;
-        if (_thumbs.TryGetValue((card.File, card.Page), out var bitmap))
+        var thumbKey = (card.File, card.Kind == PdfPageKind.Image ? -1 : card.Page);
+        if (card.Kind == PdfPageKind.Blank)
+            picture = new Border
+            {
+                Width = card.Rotation % 180 == 0 ? ThumbWidth * 0.72 : ThumbHeight * 0.72,
+                Height = card.Rotation % 180 == 0 ? ThumbHeight * 0.72 : ThumbWidth * 0.72,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            }.Also(b => b.Classes.Add("blank-page"));
+        else if (_thumbs.TryGetValue(thumbKey, out var bitmap))
             picture = new LayoutTransformControl
             {
                 LayoutTransform = new RotateTransform(card.Rotation),
@@ -118,7 +145,7 @@ public sealed class PdfOrganizeTool : ToolShell
         else
         {
             picture = new PathIcon { Data = Geometry("Icon.FileOutline"), Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            _ = LoadThumbAsync(card.File, card.Page);
+            _ = LoadThumbAsync(card.File, thumbKey.Item2);
         }
         var sheet = new Border { Width = ThumbWidth + 8, Height = ThumbHeight + 8, Child = picture };
         sheet.Classes.Add("page-sheet");
@@ -135,7 +162,13 @@ public sealed class PdfOrganizeTool : ToolShell
 
         var label = new TextBlock
         {
-            Text = _files.Count > 1 ? $"{Path.GetFileNameWithoutExtension(card.File)} · {card.Page + 1}" : Loc.Format("tool.organize.page", card.Page + 1),
+            Text = card.Kind switch
+            {
+                PdfPageKind.Blank => Loc["tool.organize.blank"],
+                PdfPageKind.Image => Path.GetFileName(card.File),
+                _ when _files.Count > 1 || card.File != _files[0] => $"{Path.GetFileNameWithoutExtension(card.File)} · {card.Page + 1}",
+                _ => Loc.Format("tool.organize.page", card.Page + 1),
+            },
             TextTrimming = TextTrimming.CharacterEllipsis,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 6, 0, 0),
@@ -165,10 +198,56 @@ public sealed class PdfOrganizeTool : ToolShell
         return button;
     }
 
+    /// <summary>A text button with an icon ("+ Blank page").</summary>
+    private Button Labelled(string icon, string text, Action act)
+    {
+        var button = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { new PathIcon { Data = Geometry(icon), Width = 13, Height = 13 }, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } },
+            },
+        };
+        button.Click += (_, e) => { e.Handled = true; act(); };
+        return button;
+    }
+
+    /// <summary>The last tile: add a blank page or pages from files, or drop files anywhere on the window.</summary>
+    private Control AddTile()
+    {
+        var blank = Labelled("Icon.Plus", Loc["tool.organize.blank"], () => InsertBlank(_cards.Count));
+        var file = Labelled("Icon.ImagePlus", Loc["tool.organize.from_file"], () => _ = PickAsync(_cards.Count));
+        blank.HorizontalAlignment = file.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var hint = new TextBlock { Text = Loc["tool.organize.drop_hint"], TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+        hint.Classes.Add("caption");
+        var content = new StackPanel
+        {
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(14),
+            Children =
+            {
+                new PathIcon { Data = Geometry("Icon.Plus"), Width = 22, Height = 22, HorizontalAlignment = HorizontalAlignment.Center }.Also(i => i.Classes.Add("add-icon")),
+                blank, file, hint,
+            },
+        };
+        var outline = new Rectangle { StrokeThickness = 1.5, StrokeDashArray = [4, 3], RadiusX = 16, RadiusY = 16 };
+        outline.Classes.Add("add-outline");
+        return new Panel
+        {
+            Width = ThumbWidth + 26,
+            Height = ThumbHeight + 50,
+            Margin = new Thickness(0, 0, 14, 14),
+            Children = { outline, content },
+        };
+    }
+
     private async Task LoadThumbAsync(string file, int page)
     {
         if (!_loading.Add((file, page))) return;
-        var png = await ToolPreviews.PdfPageAsync(file, page, 260);
+        var png = page < 0 ? await ToolPreviews.ImageAsync(file, 260) : await ToolPreviews.PdfPageAsync(file, page, 260);
         if (png is null) return;
         using var stream = new MemoryStream(png);
         _thumbs[(file, page)] = new Bitmap(stream);
@@ -185,12 +264,13 @@ public sealed class PdfOrganizeTool : ToolShell
     {
         if (_rebuildPosted) return;
         _rebuildPosted = true;
-        DispatcherTimer.RunOnce(() =>
+        // Behind input and layout, so the pictures that arrive together are drawn in one go.
+        Dispatcher.UIThread.Post(() =>
         {
             _rebuildPosted = false;
-            if (_press is not null) { RequestRebuild(); return; }
+            if (_press is not null) { DispatcherTimer.RunOnce(RequestRebuild, TimeSpan.FromMilliseconds(120)); return; }
             Rebuild();
-        }, TimeSpan.FromMilliseconds(120));
+        }, DispatcherPriority.Background);
     }
 
     // ───────── Edits ─────────
@@ -217,6 +297,95 @@ public sealed class PdfOrganizeTool : ToolShell
         Rebuild();
     }
 
+    /// <summary>Where new pages go: after the selected page, else at the end.</summary>
+    private int InsertionPoint() => SelectedIndex() is var i and >= 0 ? i + 1 : _cards.Count;
+
+    private void InsertBlank(int? at = null)
+    {
+        var index = Math.Clamp(at ?? InsertionPoint(), 0, _cards.Count);
+        var card = new Card(_nextKey++, "", 0, 0, PdfPageKind.Blank);
+        _cards.Insert(index, card);
+        _selected = card.Key;
+        Rebuild();
+    }
+
+    /// <summary>Adds every page of the PDFs and one page per picture at <paramref name="at"/>; other files are skipped.</summary>
+    internal async Task InsertFilesAsync(IReadOnlyList<string> files, int? at = null)
+    {
+        var index = Math.Clamp(at ?? InsertionPoint(), 0, _cards.Count);
+        var added = new List<Card>();
+        var skipped = 0;
+        foreach (var file in files)
+        {
+            if (Path.GetExtension(file).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var count = await Task.Run(() => ToolPreviews.PdfPageCount(file));
+                    for (var page = 0; page < count; page++) added.Add(new Card(_nextKey++, file, page, 0));
+                }
+                catch (Exception) { skipped++; }
+            }
+            else if (PdfOrganizer.IsPicture(file) && File.Exists(file))
+                added.Add(new Card(_nextKey++, file, 0, 0, PdfPageKind.Image));
+            else
+                skipped++;
+        }
+        Status = skipped > 0 ? Loc["tool.organize.skipped"] : "";
+        if (added.Count == 0) return;
+        _cards.InsertRange(index, added);
+        _selected = added[0].Key;
+        Rebuild();
+    }
+
+    private async Task PickAsync(int? at = null)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = true,
+            Title = Loc["tool.organize.add_file"],
+            FileTypeFilter =
+            [
+                new FilePickerFileType(Loc["tool.organize.files_type"]) { Patterns = ["*.pdf", .. PdfOrganizer.PictureExtensions.Select(e => "*" + e)] },
+            ],
+        });
+        var files = picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
+        if (files.Length > 0) await InsertFilesAsync(files, at);
+    }
+
+    // ───────── Drop files in ─────────
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (_press is not null || !DraggedFiles.Offered(e.DataTransfer))
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+        _surface.Classes.Add("over");
+        e.DragEffects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        _surface.Classes.Remove("over");
+        var files = DraggedFiles.Local(e.DataTransfer);
+        e.DragEffects = files.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (files.Count == 0) return;
+        await InsertFilesAsync(files, DropIndex(e.GetPosition(_grid)));
+    }
+
+    /// <summary>Where dropped pages go: before or after the page nearest the pointer, by which half it is on.</summary>
+    private int DropIndex(Point point)
+    {
+        if (_cards.Count == 0) return 0;
+        var nearest = Nearest(point);
+        if (nearest >= _cards.Count) return _cards.Count;
+        return point.X > _grid.Children[nearest].Bounds.Center.X ? nearest + 1 : nearest;
+    }
+
     private void Move(int from, int to)
     {
         if (from == to || from < 0 || to < 0 || from >= _cards.Count || to >= _cards.Count) return;
@@ -233,6 +402,7 @@ public sealed class PdfOrganizeTool : ToolShell
     {
         if (e.Source is TextBox) return;
         var index = SelectedIndex();
+        if (e.Key == Key.Insert) { InsertBlank(); e.Handled = true; return; }
         if (index < 0) return;
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
@@ -245,6 +415,7 @@ public sealed class PdfOrganizeTool : ToolShell
             case Key.Delete or Key.Back: Remove(index); break;
             case Key.R when !ctrl: Rotate(index); break;
             case Key.D when ctrl: Duplicate(index); break;
+            case Key.Insert: InsertBlank(); break;
             default: return;
         }
         e.Handled = true;
@@ -296,7 +467,7 @@ public sealed class PdfOrganizeTool : ToolShell
     {
         var best = 0;
         var distance = double.MaxValue;
-        for (var i = 0; i < _grid.Children.Count; i++)
+        for (var i = 0; i < Math.Min(_grid.Children.Count, _cards.Count); i++)
         {
             var bounds = _grid.Children[i].Bounds;
             var d = Math.Pow(bounds.Center.X - point.X, 2) + Math.Pow(bounds.Center.Y - point.Y, 2);
@@ -310,7 +481,7 @@ public sealed class PdfOrganizeTool : ToolShell
     protected override async Task<IReadOnlyList<string>> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var output = OutputNextTo(_files[0], ".pdf");
-        var pages = _cards.Select(c => new PdfPageChoice(c.File, c.Page, c.Rotation)).ToList();
+        var pages = _cards.Select(c => new PdfPageChoice(c.File, c.Page, c.Rotation, c.Kind)).ToList();
         await PdfOrganizer.SaveAsync(pages, _sameWidth.IsChecked == true, output, ct);
         return [output];
     }

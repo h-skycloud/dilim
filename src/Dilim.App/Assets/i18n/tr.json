@@ -1173,7 +1173,7 @@
   "tool.organize.remove": "Kaldır (Delete)",
   "tool.organize.same_width": "Tüm sayfalar aynı genişlikte",
   "tool.organize.same_width_note": "Sayfalar en dar sayfanın genişliğine orantılı olarak ölçeklenir; yükseklikleri farklı kalabilir. Bu seçenekte bağlantılar ve form alanları korunmaz.",
-  "tool.organize.keys": "Sıralamak için sayfayı sürükleyin. Klavye: ←/→ seç, Alt+←/→ taşı, R döndür, Ctrl+D çoğalt, Delete kaldır. Birden çok PDF seçildiyse sayfaları tek dosyada birleşir.",
+  "tool.organize.keys": "Sıralamak için sayfayı sürükleyin. PDF ya da görselleri pencereye sürükleyerek araya sayfa ekleyin. Klavye: ←/→ seç, Alt+←/→ taşı, R döndür, Ctrl+D çoğalt, Insert boş sayfa, Delete kaldır.",
   "tool.organize.empty": "Kaydedilecek sayfa kalmadı.",
   "tool.organize.unreadable": "PDF okunamadı (parolalı ya da bozuk olabilir).",
   "tool.crop.free": "Serbest",
@@ -1443,5 +1443,12 @@
   "tool.custom.failed": "“{0}” çalıştırılamadı: {1}",
   "update.notes_link": "Bu sürümde neler var →",
   "preset.compress_pdf.short": "Boyut düşür",
-  "preset.zip_all.short": "Sıkıştır"
+  "preset.zip_all.short": "Sıkıştır",
+  "tool.organize.add_blank": "Boş sayfa ekle",
+  "tool.organize.add_file": "Dosyadan sayfa ekle",
+  "tool.organize.blank": "Boş sayfa",
+  "tool.organize.from_file": "PDF ya da görsel",
+  "tool.organize.drop_hint": "ya da dosyaları buraya sürükle",
+  "tool.organize.files_type": "PDF ve görseller",
+  "tool.organize.skipped": "Yalnız PDF ve görseller eklenebilir; diğer dosyalar atlandı."
 }

@@ -86,4 +86,45 @@ public sealed class PdfOrganizerTests : IDisposable
     {
         Assert.Throws<ArgumentException>(() => PdfOrganizer.Save([], false, Path.Combine(_root, "x.pdf"), CancellationToken.None));
     }
+
+    private string Picture(string name, int w, int h, string format = "jpg")
+    {
+        var path = Path.Combine(_root, name);
+        using var image = new ImageMagick.MagickImage("plasma:skyblue-orange", (uint)w, (uint)h);
+        image.Write(path);
+        return path;
+    }
+
+    [Fact]
+    public void Blank_pages_take_their_neighbours_size_and_pictures_become_pages()
+    {
+        var a = Pdf("a.pdf", (148, 210));
+        var wide = Picture("wide.jpg", 1600, 1000);
+        var tall = Picture("tall.png", 600, 900);
+        var output = Path.Combine(_root, "mixed.pdf");
+
+        PdfOrganizer.Save([PdfPageChoice.Blank(), new(a, 0), PdfPageChoice.Picture(wide), PdfPageChoice.Picture(tall, 90), PdfPageChoice.Blank()],
+            sameWidth: false, output, CancellationToken.None);
+
+        using var result = Read(output);
+        Assert.Equal(5, result.PageCount);
+        var a5 = XUnit.FromMillimeter(148).Point;
+        Assert.Equal(a5, result.Pages[0].Width.Point, 1);              // a blank page first copies the page after it
+        Assert.Equal(PdfOrganizer.A4Height, result.Pages[2].Width.Point, 1); // a landscape picture: A4's long side wide
+        Assert.Equal(PdfOrganizer.A4Height * 1000 / 1600, result.Pages[2].Height.Point, 1);
+        Assert.Equal(PdfOrganizer.A4Width * 900 / 600, result.Pages[3].Width.Point, 1); // turned a quarter
+        Assert.Equal(PdfOrganizer.A4Width, result.Pages[3].Height.Point, 1);
+        Assert.Equal(result.Pages[3].Width.Point, result.Pages[4].Width.Point, 1); // a blank page copies the page before it, as shown
+
+        var only = Path.Combine(_root, "blank.pdf");
+        PdfOrganizer.Save([PdfPageChoice.Blank()], false, only, CancellationToken.None);
+        using var blank = Read(only);
+        Assert.Equal(PdfOrganizer.A4Width, blank.Pages[0].Width.Point, 1); // nothing to copy: A4
+
+        var same = Path.Combine(_root, "same.pdf");
+        PdfOrganizer.Save([new(a, 0), PdfPageChoice.Picture(wide), PdfPageChoice.Blank()], sameWidth: true, same, CancellationToken.None);
+        using var scaled = Read(same);
+        Assert.All(scaled.Pages.Cast<PdfPage>(), page => Assert.Equal(a5, page.Width.Point, 1));
+        Assert.True(PdfOrganizer.IsPicture("x.HEIC") && !PdfOrganizer.IsPicture("x.pdf"));
+    }
 }

@@ -10,6 +10,22 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.1.2
+
+<!-- update
+level: optional
+tr: PDF sayfalarını düzenle: boş sayfa ekleme (Insert tuşu da ekler)
+tr: PDF ya da görselleri pencereye sürükleyip bırakarak araya sayfa ekleme; “Dosyadan sayfa ekle” düğmesi
+en: Organize PDF: add blank pages (the Insert key adds one too)
+en: Drag PDFs or pictures onto the window to add pages where you drop them; “Add pages from a file” button
+-->
+
+- **Organize PDF** adds pages: "Add blank page" puts an empty page after the selected one (the size of the page before
+  it), "Add pages from a file" adds the pages of other PDFs and pictures, and the "+" tile at the end does both.
+- Drag PDFs or pictures (JPG, PNG, WEBP, HEIC and others) onto the window: their pages go in where you drop them. A
+  picture becomes a page of its own at its proportions, upright as it was taken; it can be turned, duplicated and moved
+  like any page.
+
 ## 1.1.1
 
 <!-- update
