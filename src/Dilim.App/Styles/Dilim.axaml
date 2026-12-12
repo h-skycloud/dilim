@@ -343,6 +343,31 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Padding" Value="4" />
   </Style>
+  <Style Selector="Border.blank-page">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+  <Style Selector="Rectangle.add-outline">
+    <Setter Property="Stroke" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Fill" Value="Transparent" />
+  </Style>
+  <Style Selector="PathIcon.add-icon">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <!-- The pages of "Organize PDF" light up while files are dragged onto the window. -->
+  <Style Selector="Border.drop-surface">
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="6,6,0,0" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.drop-surface.over">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource AccentFaintBrush}" />
+  </Style>
   <Style Selector="Border.page-number">
     <Setter Property="Width" Value="26" />
     <Setter Property="Height" Value="26" />

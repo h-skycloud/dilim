@@ -1173,7 +1173,7 @@
   "tool.organize.remove": "Remove (Delete)",
   "tool.organize.same_width": "Make all pages the same width",
   "tool.organize.same_width_note": "Pages are scaled proportionally to match the narrowest page; their heights may still differ. Links and form fields are not kept with this option.",
-  "tool.organize.keys": "Drag a page to reorder. Keys: ←/→ select, Alt+←/→ move, R rotate, Ctrl+D duplicate, Delete remove. With several PDFs selected, their pages are combined into one file.",
+  "tool.organize.keys": "Drag a page to reorder. Drag PDFs or pictures onto the window to add pages where you drop them. Keys: ←/→ select, Alt+←/→ move, R turn, Ctrl+D duplicate, Insert blank page, Delete remove.",
   "tool.organize.empty": "No pages left to save.",
   "tool.organize.unreadable": "The PDF could not be read (it may be password-protected or damaged).",
   "tool.crop.free": "Free",
@@ -1443,5 +1443,12 @@
   "tool.custom.failed": "“{0}” could not run: {1}",
   "update.notes_link": "What’s new in this version →",
   "preset.compress_pdf.short": "Reduce size",
-  "preset.zip_all.short": "Compress"
+  "preset.zip_all.short": "Compress",
+  "tool.organize.add_blank": "Add blank page",
+  "tool.organize.add_file": "Add pages from a file",
+  "tool.organize.blank": "Blank page",
+  "tool.organize.from_file": "PDF or picture",
+  "tool.organize.drop_hint": "or drag files here",
+  "tool.organize.files_type": "PDFs and pictures",
+  "tool.organize.skipped": "Only PDFs and pictures can be added; other files were skipped."
 }
