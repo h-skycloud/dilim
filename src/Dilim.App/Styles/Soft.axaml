@@ -82,6 +82,10 @@
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
+  <!-- A warning caption. A class, not a Foreground on the TextBlock: inside a template that loses to the style above. -->
+  <Style Selector="TextBlock.caption.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
   <Style Selector="TextBlock.label">
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />

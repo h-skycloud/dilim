@@ -204,6 +204,12 @@ public sealed class AppSettings
     /// </summary>
     public bool BackgroundDefaultsApplied { get; set; }
 
+    /// <summary>
+    /// Keyboard shortcuts ("Ctrl+Alt|Space") the "another app uses this shortcut too" card was shown for, so each is
+    /// told about once.
+    /// </summary>
+    public List<string> ShortcutClashesNoticed { get; set; } = [];
+
     /// <summary>Process names (without .exe) in which gestures never trigger.</summary>
     public List<string> ExcludedProcesses { get; set; } = [];
 

@@ -103,6 +103,13 @@
                 </StackPanel>
               </Grid>
 
+              <!-- Another program registered the same keyboard shortcut: both react to it. -->
+              <StackPanel Spacing="8" IsVisible="{Binding HasClash}">
+                <TextBlock Classes="caption warning" TextWrapping="Wrap" Text="{Binding ClashText}" />
+                <Button HorizontalAlignment="Left" Content="{Binding SuggestionText}" Command="{Binding UseSuggestionCommand}"
+                        IsVisible="{Binding HasSuggestion}" />
+              </StackPanel>
+
               <StackPanel IsVisible="{Binding UsesThreshold}">
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding ThresholdText}" FontWeight="SemiBold" />

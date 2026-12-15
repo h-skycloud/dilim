@@ -81,7 +81,7 @@ public sealed class ConversionService
         WebDropFetcher? fetcher = null;
         if (web is not null)
         {
-            fetcher = web.CreateFetcher(BrowserDropOptions(), _downloader);
+            fetcher = web.CreateFetcher(OptionsFor(web, BrowserDropOptions()), _downloader);
             // "Next to the source" is the download folder, also when the original is only kept until converted.
             preset = fetcher.Apply(preset);
         }
@@ -128,7 +128,7 @@ public sealed class ConversionService
     {
         try
         {
-            var fetcher = web.CreateFetcher(BrowserDropOptions() with { SaveOnlyConverted = false }, _downloader);
+            var fetcher = web.CreateFetcher(OptionsFor(web, BrowserDropOptions()) with { SaveOnlyConverted = false }, _downloader);
             var saved = new List<string>();
             foreach (var placeholder in web.Placeholders)
             {
@@ -148,6 +148,13 @@ public sealed class ConversionService
             web.Dispose();
         }
     }
+
+    /// <summary>
+    /// Where <paramref name="web"/>'s files are saved: the folder it names itself (a clipboard picture: only the result is
+    /// kept there, the picture itself only when a tool needs it), else <paramref name="browser"/>.
+    /// </summary>
+    internal static WebDropOptions OptionsFor(WebDrop web, WebDropOptions browser) =>
+        web.Folder is { Length: > 0 } folder ? new WebDropOptions(folder, SaveOnlyConverted: true) : browser;
 
     /// <summary>Where files dragged from a browser are saved, as Settings › General says now.</summary>
     public WebDropOptions BrowserDropOptions()

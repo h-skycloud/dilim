@@ -93,8 +93,23 @@ public partial class App : Application
                 var files = OperatingSystem.IsWindows() && platform is Dilim.Platform.Windows.WindowsPlatformServices windowsSelection
                     ? await windowsSelection.GetFileManagerSelectionAsync()
                     : OperatingSystem.IsMacOS() ? await Task.Run(platform.GetFileManagerSelection) : platform.GetFileManagerSelection();
+                var mode = e.Gesture?.Menu ?? PieMode.Convert;
+                var fromKeys = e.Gesture?.Kind == TriggerKind.KeyChord;
                 if (files.Count > 0 && !store.Settings.Paused)
-                    radial.ShowForFiles(e.X, e.Y, files, mode: e.Gesture?.Menu ?? PieMode.Convert, fromKeys: e.Gesture?.Kind == TriggerKind.KeyChord);
+                    radial.ShowForFiles(e.X, e.Y, files, mode: mode, fromKeys: fromKeys);
+                // Nothing selected but a picture on the clipboard: convert it, or open a tool on it, in the folder in front.
+                else if (files.Count == 0 && mode != PieMode.Actions && OperatingSystem.IsWindows()
+                         && platform is Dilim.Platform.Windows.WindowsPlatformServices windowsClipboard
+                         && await ClipboardPictures.TakeAsync(windowsClipboard, loc, AppHost.Get<ConversionService>().BrowserDropOptions().Folder) is { } picture)
+                {
+                    if (store.Settings.Paused)
+                    {
+                        picture.Dispose();
+                        return;
+                    }
+                    log.LogInformation("The selection shortcut found no selected files; the clipboard's picture opens instead");
+                    radial.ShowForFiles(e.X, e.Y, picture.Placeholders, web: picture, mode: mode, fromKeys: fromKeys);
+                }
                 else if (files.Count == 0 && Throttle.TryEnter("empty-selection", out var held))
                     log.LogInformation("The selection shortcut found no selected files in {Window}{Elevation}{Held}",
                         platform.DescribeForegroundWindow() is { Length: > 0 } window ? window : "the foreground window",
@@ -115,6 +130,10 @@ public partial class App : Application
         };
         triggers.Start();
         log.LogInformation("Dilim {Version} started", UpdateService.CurrentVersion);
+        // Another program may have registered one of Dilim's keyboard shortcuts (Orbit: Ctrl + Alt + Space). Programs
+        // started at sign-in register theirs after Dilim, so this looks a minute later.
+        if (OperatingSystem.IsWindows())
+            DispatcherTimer.RunOnce(() => NoticeShortcutClashes(store, platform, loc, log), TimeSpan.FromMinutes(1));
         // macOS: ask for Accessibility with the system's own alert when the user opened Dilim (not at sign-in) and
         // a drag gesture is on. The home page keeps a reminder until it is given. Asked once the main window is up:
         // asked earlier, the alert ends up behind it.
@@ -177,6 +196,28 @@ public partial class App : Application
         // say so once, next to the tray, and on the Home page for as long as it lasts.
         if (AppHost.Get<ElevationService>().ShellCannotReachDilim)
             DispatcherTimer.RunOnce(() => AppHost.Get<WindowService>().ShowElevationNotice(), TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>
+    /// Says once per shortcut, in the bottom-right corner, that another program registered one of Dilim's keyboard
+    /// shortcuts too; the log names them every time.
+    /// </summary>
+    private static void NoticeShortcutClashes(UserDataStore store, IPlatformServices platform, ILocalizer loc, ILogger log)
+    {
+        if (store.Settings.Paused)
+            return;
+        var clashing = ShortcutClashes.Find(store.Settings.Triggers, platform.IsShortcutTakenElsewhere);
+        if (clashing.Count == 0)
+            return;
+        var names = clashing.Select(g => ShortcutClashes.Describe(g.Modifiers, g.Key!)).Distinct().ToList();
+        log.LogInformation("Another program registered Dilim's keyboard shortcut(s) {Shortcuts}", string.Join(", ", names));
+        var ids = clashing.Select(g => $"{g.Modifiers}|{g.Key}").Distinct().ToList();
+        var noticed = store.Settings.ShortcutClashesNoticed;
+        if (ids.All(noticed.Contains))
+            return;
+        noticed.AddRange(ids.Where(id => !noticed.Contains(id)));
+        store.SaveSettings();
+        AppHost.Get<WindowService>().ShowShortcutClashNotice(loc.Format("triggers.clash_notice_text", string.Join(", ", names)));
     }
 
     private void ListenForLaterLaunches(SingleInstance instance, ILogger log)
