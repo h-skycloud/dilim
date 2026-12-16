@@ -6,7 +6,7 @@ namespace Dilim.Core.Presets;
 public static class DilimTools
 {
     public static readonly string[] Actions = ["share", "float", "copy", "move", "copyPath", "terminal"];
-    public static readonly string[] All = ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "normalizeAudio", "muteVideo", "trimVideo", "splitPDF", "organizePDF", "extractArchive", "createPDF", "mergePDF", "cropVideo", "changeVideoSpeed", "joinVideos", "videoSnapshots", "splitVideo", "audioToVideo", "trimAudio", "audioChannels", "createCollage", "redactImage", "redactVideo", "redactAudio"];
+    public static readonly string[] All = ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "normalizeAudio", "muteVideo", "trimVideo", "splitPDF", "organizePDF", "extractArchive", "createPDF", "mergePDF", "cropVideo", "changeVideoSpeed", "joinVideos", "videoSnapshots", "splitVideo", "audioToVideo", "trimAudio", "audioChannels", "createCollage", "redactImage", "redactVideo", "redactAudio", "compareImages"];
 
     public static bool NeedsMediaEngine(string id, IReadOnlyList<FileFormat> formats) =>
         formats.Any(f => f.Category is FormatCategory.Video or FormatCategory.Audio) && !Actions.Contains(id);
@@ -41,7 +41,7 @@ public static class DilimTools
         string[] ids = categories[0] switch
         {
             FormatCategory.Image => count > 1
-                ? ["compress", "removeMetadata", "cropImage", "createPDF", "createCollage"]
+                ? ["compress", "removeMetadata", "cropImage", "createPDF", "createCollage", "compareImages"]
                 : ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "redactImage", "createPDF"],
             FormatCategory.Video => count > 1
                 ? ["compress", "removeMetadata", "muteVideo", "trimVideo", "cropVideo", "changeVideoSpeed", "joinVideos"]

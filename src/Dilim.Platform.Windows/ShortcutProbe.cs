@@ -78,6 +78,7 @@ internal static partial class ShortcutProbe
         "Down" => 0x28,
         "PrintScreen" => 0x2C,
         "Pause" => 0x13,
+        "ScrollLock" => 0x91,
         _ => null,
     };
 }

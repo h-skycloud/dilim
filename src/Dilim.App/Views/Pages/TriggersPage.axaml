@@ -99,6 +99,12 @@
                       </ToggleButton>
                       <Button Classes="ghost" Content="{DynamicResource triggers.clear}" Command="{Binding ClearKeyCommand}" />
                     </StackPanel>
+                    <!-- A key no keyboard has (F13–F24): sent by a mouse button or a macro keyboard, it opens the donut alone. -->
+                    <TextBlock Classes="label" Text="{DynamicResource triggers.spare_key}" Margin="0,10,0,0" />
+                    <ComboBox ItemsSource="{Binding SpareKeys}" SelectedItem="{Binding SpareKey}" MinWidth="160"
+                              PlaceholderText="{DynamicResource triggers.spare_key_pick}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="360" HorizontalAlignment="Left" Margin="0,6,0,0"
+                               Text="{DynamicResource triggers.spare_key_hint}" />
                   </StackPanel>
                 </StackPanel>
               </Grid>

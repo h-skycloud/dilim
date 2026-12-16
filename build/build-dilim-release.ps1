@@ -20,10 +20,15 @@ New-Item -ItemType Directory -Path $taskOutput -Force | Out-Null
 function Invoke-DilimChecked([scriptblock]$Action) { & $Action; if ($LASTEXITCODE -ne 0) { throw "Build command failed ($LASTEXITCODE)." } }
 Push-Location $taskRoot
 try {
-    Invoke-DilimChecked { dotnet publish src/Dilim.App -c Release -r win-x64 --self-contained true -p:DilimRelease=true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" "-p:DilimRepositoryUrl=$RepositoryUrl" -o $taskStage }
+    # Precompiled (ReadyToRun): Dilim starts about a third sooner, and twice as fast right after Windows starts, for
+    # ~40 MB more on disk.
+    Invoke-DilimChecked { dotnet publish src/Dilim.App -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:DilimRelease=true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" "-p:DilimRepositoryUrl=$RepositoryUrl" -o $taskStage }
     Invoke-DilimChecked { dotnet publish src/Dilim.Share -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" -o (Join-Path $taskStage 'share') }
     Invoke-DilimChecked { dotnet publish src/Dilim.Detect -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" -o (Join-Path $taskStage 'detect') }
-    Invoke-DilimChecked { dotnet publish src/Dilim.Cli -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" -o $taskStage }
+    Invoke-DilimChecked { dotnet publish src/Dilim.Cli -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:DebugType=None -p:DebugSymbols=false "-p:Version=$Version" -o $taskStage }
+    # Debug symbols are useless to users. NuGet packages bring their own (libSkiaSharp.pdb, libHarfBuzzSharp.pdb:
+    # ~100 MB); Dilim.App's publish removes them, but publishing the command line into the same folder brings them back.
+    Get-ChildItem -LiteralPath $taskStage -Filter '*.pdb' -Recurse -File | Remove-Item -Force
     New-Item -ItemType Directory -Path (Join-Path $taskStage 'cli') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $taskStage 'cli/dilim.cmd') -Value '@"%~dp0..\dilim-cli.exe" %*' -Encoding ascii
     if ($BundleEngines -and -not $SkipEngines) { & (Join-Path $PSScriptRoot 'fetch-engines.ps1') -Only @('rhwp','ffmpeg','7zip') }

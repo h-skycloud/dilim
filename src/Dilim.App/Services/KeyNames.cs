@@ -41,8 +41,17 @@ public static class KeyNames
         Key.OemQuestion => "Slash",
         Key.PrintScreen => "PrintScreen",
         Key.Pause => "Pause",
+        Key.Scroll => "ScrollLock",
         _ => null,
     };
+
+    /// <summary>
+    /// Keys most keyboards don't have (F13–F24) or hardly use (Scroll Lock, Pause): one of them alone opens the donut
+    /// without getting in the way of typing. A mouse or a macro keyboard sends it from a button, set up in that device's
+    /// own software.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SpareKeys =
+        [.. Enumerable.Range(13, 12).Select(f => "F" + f), "ScrollLock", "Pause"];
 
     /// <summary>A key name as people read it: "Tab", "F2", "Q", "`" for "BackQuote".</summary>
     public static string Display(string hookName) => hookName switch
@@ -58,6 +67,7 @@ public static class KeyNames
         "Comma" => ",",
         "Period" => ".",
         "Slash" => "/",
+        "ScrollLock" => "Scroll Lock",
         _ => hookName,
     };
 }

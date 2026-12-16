@@ -176,6 +176,7 @@ public sealed class DilimService(ILocalizer loc, WindowService windows, Conversi
         "redactImage" => new Views.Tools.RedactPhotoTool(files, loc, RunAsync),
         "redactVideo" => new Views.Tools.RedactVideoTool(files, loc, RunAsync),
         "createCollage" => new Views.Tools.CollageTool(files, loc),
+        "compareImages" => new Views.Tools.CompareTool(files, loc),
         "removeMetadata" => new Views.Tools.MetadataTool(files, loc),
         "annotateImage" => new Views.Tools.AnnotateTool(files, loc),
         "editImage" => new Views.Tools.EditPhotoTool(files, loc),

@@ -10,6 +10,34 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.3.0
+
+<!-- update
+level: optional
+tr: Karşılaştır: en fazla dört görseli yan yana, alt alta, ızgarada ya da üst üste açar; yakınlaştırınca ve kaydırınca hepsi birlikte hareket eder, üst üste görünümde katmanların sırası ve opaklığı ayarlanır, farklar gösterilir
+tr: Klavyede olmayan bir tuş (F13–F24, Scroll Lock, Pause) tek başına kısayol olabilir: farenin ya da makro klavyenin bir düğmesine atanınca çarkı tek tuşla açar
+tr: Dilim daha hızlı açılır ve kurulum klasörü küçülür
+en: Compare: opens up to four pictures side by side, stacked, in a grid or as layers; zooming and panning move them all together, and as layers their order and opacity can be set and the differences shown
+en: A key no keyboard has (F13–F24, Scroll Lock, Pause) can be a shortcut on its own: given to a mouse or macro keyboard button, it opens the pie with one press
+en: Dilim starts faster and its folder is smaller
+-->
+
+- **Compare.** Select two to four pictures and choose Compare in the Tools pie. Side by side, Stacked, Grid (three or
+  four pictures) or Layers. The wheel zooms around the pointer, dragging pans, a double click fits the picture or shows
+  it at 100 %; with Move together on, every picture follows. As Layers, the list on the right (top first) shows or
+  hides each picture, moves it up or down and sets its opacity; Show difference turns what matches black, so only
+  the changes stand out. Save view saves what is shown as a PNG next to the first picture. RAW, HEIC, PSD and the
+  other formats the picture tools read open too; of more than four, the first four.
+  Large photos open smaller to keep memory low: all pictures together keep at most 48 megapixels (two pictures up to 24
+  each, a camera photo in full detail), opened two at a time, about 190 MB for four. The badge and 100 % use the size
+  in the file. The difference is worked out as the pictures are drawn, at no extra cost.
+- **A key no keyboard has.** Shortcuts › a gesture's key: Key no keyboard has offers F13–F24, Scroll Lock and Pause, on
+  their own, without Ctrl or Alt. Set a mouse button or a macro keyboard key to send it in that device's own app (the
+  mouse maker's software, for one), and that button alone opens the pie: with files selected in Explorer, say, without
+  dragging them.
+- **Faster start, smaller folder.** Dilim comes precompiled: it starts about a third sooner, and nearly twice as fast
+  right after Windows starts. About 100 MB of debug files no longer come with it; updating removes them.
+
 ## 1.2.0
 
 <!-- update
