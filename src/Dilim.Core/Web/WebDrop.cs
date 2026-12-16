@@ -116,6 +116,13 @@ public sealed class WebDrop : IDisposable
     /// <summary>This drop's own folder inside the work root.</summary>
     public string WorkFolder { get; }
 
+    /// <summary>
+    /// Where the files are saved and where "next to the source" puts the results, for files that didn't come from a
+    /// browser (a picture on the clipboard: the folder open in Explorer). Null: the folder Settings names for files from
+    /// a browser.
+    /// </summary>
+    public string? Folder { get; init; }
+
     /// <summary>The paths the files stand as until they are saved.</summary>
     public IReadOnlyList<string> Placeholders => _placeholders;
 

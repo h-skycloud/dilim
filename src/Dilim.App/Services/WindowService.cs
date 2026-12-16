@@ -215,6 +215,25 @@ public sealed class WindowService(ILocalizer loc, IServiceProvider services, Mem
     private bool _elevationNoticeShown;
 
     /// <summary>
+    /// Shows the "another app uses this shortcut too" card in the bottom-right corner; "Change shortcut" opens the
+    /// Shortcuts page.
+    /// </summary>
+    public void ShowShortcutClashNotice(string text)
+    {
+        _shortcutClashNotice?.Close();
+        var notice = new ShortcutClashNoticeWindow(text, () => ShowMain("triggers"));
+        notice.Closed += (_, _) =>
+        {
+            if (_shortcutClashNotice == notice)
+                _shortcutClashNotice = null;
+        };
+        _shortcutClashNotice = notice;
+        notice.Show();
+    }
+
+    private ShortcutClashNoticeWindow? _shortcutClashNotice;
+
+    /// <summary>
     /// Shows the "Dilim can't convert .ncm files yet" card with "Request this format", replacing an earlier one.
     /// </summary>
     public void ShowFormatRequestNotice(IReadOnlyList<string> extensions)

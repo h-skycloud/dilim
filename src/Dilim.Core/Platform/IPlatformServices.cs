@@ -81,6 +81,13 @@ public interface IPlatformServices
     /// </summary>
     string DownloadsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+    /// <summary>
+    /// Whether another program has registered the keyboard shortcut <paramref name="modifiers"/> + <paramref name="key"/>
+    /// (a key name as the settings keep it: "Space", "T"): pressing it then works there too. Null where the platform
+    /// can't tell, or for a key it doesn't check.
+    /// </summary>
+    bool? IsShortcutTakenElsewhere(Settings.ModifierKeys modifiers, string key) => null;
+
     /// <summary>System drag threshold in the same units as screen coordinates.</summary>
     int SystemDragThreshold { get; }
 

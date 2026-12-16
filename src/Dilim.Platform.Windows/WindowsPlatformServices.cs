@@ -101,11 +101,52 @@ public sealed class WindowsPlatformServices : IPlatformServices
     }
 
     /// <summary>The selected files of an Explorer window; with tabs, of its active tab (see <see cref="ExplorerTabs"/>).</summary>
-    internal static IReadOnlyList<string> SelectionOf(nint foreground, Action<string>? trace = null)
+    internal static IReadOnlyList<string> SelectionOf(nint foreground, Action<string>? trace = null) =>
+        FromExplorer<IReadOnlyList<string>>(foreground, trace, (window, i) =>
+        {
+            dynamic items = window.Document.SelectedItems();
+            trace?.Invoke($"Explorer entry {i}: {items.Count} selected items");
+            var paths = new List<string>();
+            foreach (dynamic item in items)
+            {
+                string path = item.Path;
+                trace?.Invoke($"Explorer item exists: file {File.Exists(path)}, directory {Directory.Exists(path)}");
+                if (File.Exists(path) || Directory.Exists(path))
+                    paths.Add(path);
+            }
+            return paths.Count > 0 ? paths : null;
+        }) ?? [];
+
+    /// <summary>
+    /// The folder open in the foreground file manager window (its active tab), or the Desktop folder when the desktop
+    /// is in front. Null for another window, or a place that isn't a folder on disk (This PC, Home, a library).
+    /// </summary>
+    public string? FileManagerFolder()
+    {
+        var foreground = NativeMethods.GetForegroundWindow();
+        if (foreground == 0)
+            return null;
+        var root = NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT);
+        if (root == 0)
+            root = foreground;
+        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW")
+            return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
+        return FromExplorer<string>(root, null, (window, _) =>
+        {
+            string path = window.Document.Folder.Self.Path;
+            return Directory.Exists(path) ? path : null;
+        });
+    }
+
+    /// <summary>
+    /// The first answer <paramref name="read"/> gives for the Shell.Application windows of the foreground Explorer
+    /// window: its active tab when it has tabs (see <see cref="ExplorerTabs"/>). Null when none answers.
+    /// </summary>
+    private static T? FromExplorer<T>(nint foreground, Action<string>? trace, Func<dynamic, int, T?> read) where T : class
     {
         var type = Type.GetTypeFromProgID("Shell.Application");
         if (type is null)
-            return [];
+            return null;
 
         dynamic? shell = null;
         try
@@ -147,18 +188,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
                     continue;
                 try
                 {
-                    dynamic items = window.Document.SelectedItems();
-                    trace?.Invoke($"Explorer entry {i}: {items.Count} selected items");
-                    var paths = new List<string>();
-                    foreach (dynamic item in items)
-                    {
-                        string path = item.Path;
-                        trace?.Invoke($"Explorer item exists: file {File.Exists(path)}, directory {Directory.Exists(path)}");
-                        if (File.Exists(path) || Directory.Exists(path))
-                            paths.Add(path);
-                    }
-                    if (paths.Count > 0)
-                        return paths;
+                    if (read(window, i) is { } answer)
+                        return answer;
                 }
                 catch (COMException) { }
                 catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { } // e.g. Internet Explorer windows
@@ -172,7 +203,7 @@ public sealed class WindowsPlatformServices : IPlatformServices
             if (shell is not null)
                 Marshal.FinalReleaseComObject(shell);
         }
-        return [];
+        return null;
     }
 
     public string DescribeForegroundWindow()
@@ -185,6 +216,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
             root = foreground;
         return $"{NativeMethods.ClassNameOf(root)} / {ProcessNameOf(root) ?? "?"}";
     }
+
+    public bool? IsShortcutTakenElsewhere(Core.Settings.ModifierKeys modifiers, string key) => ShortcutProbe.IsTaken(modifiers, key);
 
     public int SystemDragThreshold => Math.Max(2, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDRAG));
 

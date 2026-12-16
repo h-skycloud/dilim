@@ -10,6 +10,25 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.2.0
+
+<!-- update
+level: optional
+tr: Kısayol çakışması uyarısı: Dilim'in bir kısayolunu başka bir program da kullanıyorsa Kısayollar sayfası söyler ve boş bir kısayol önerir
+tr: Hiçbir dosya seçili değilken kısayola basınca panodaki resim (ekran görüntüsü, kopyalanan görsel) çarkta açılır; dönüştürülen dosya açık klasöre kaydedilir
+en: Shortcut clash warning: when another program uses one of Dilim's shortcuts, the Shortcuts page says so and offers a free one
+en: With nothing selected, the selection shortcut opens the clipboard's picture (a screenshot, a copied image) in the pie; the result is saved in the open folder
+-->
+
+- **Shortcut clashes.** Another program (Orbit, for one) may register Ctrl + Alt + Space or Ctrl + Alt + T too; pressing
+  it then runs both. The Shortcuts page marks such a shortcut and offers a free one with the same key in one click, and
+  a minute after Dilim starts a card in the corner says so once per shortcut. Dilim sees shortcuts registered with
+  Windows; programs that only listen to the keyboard, as Dilim does, can't be seen.
+- **The clipboard's picture.** With nothing selected, the Convert or Tools shortcut opens the picture on the clipboard
+  (a Win + Shift + S screenshot, a picture copied in a browser) in the pie, named like "Clipboard 2026-12-16 15.30.12".
+  A conversion saves only its result, in the folder open in Explorer (or on the desktop; elsewhere, in the browser
+  files folder of Settings › General); a tool saves the picture there first. Esc leaves nothing behind. Windows only.
+
 ## 1.1.2
 
 <!-- update

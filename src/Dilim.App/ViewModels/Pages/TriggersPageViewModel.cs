@@ -20,12 +20,22 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
 {
     private readonly TriggerGesture _gesture;
     private readonly Action _save;
+    private readonly ILocalizer _loc;
+    private readonly Func<ModifierKeys, string, bool?>? _taken;
+    private readonly Func<IEnumerable<TriggerGesture>> _all;
+    private ModifierKeys? _suggestion;
     private bool _loading = true;
 
-    public TriggerGestureViewModel(TriggerGesture gesture, ILocalizer loc, Action save)
+    /// <param name="taken">Whether another program holds a keyboard shortcut (null: the platform can't tell).</param>
+    /// <param name="all">Every gesture, so a suggested shortcut isn't one of Dilim's own.</param>
+    public TriggerGestureViewModel(TriggerGesture gesture, ILocalizer loc, Action save,
+        Func<ModifierKeys, string, bool?>? taken = null, Func<IEnumerable<TriggerGesture>>? all = null)
     {
         _gesture = gesture;
         _save = save;
+        _loc = loc;
+        _taken = taken;
+        _all = all ?? (() => [gesture]);
         Kinds = Enum.GetValues<TriggerKind>().Select(k => new Choice<TriggerKind>(k, loc[$"triggers.kind.{k}"])).ToList();
         Buttons = Enum.GetValues<TriggerMouseButton>().Where(b => b != TriggerMouseButton.None)
             .Select(b => new Choice<TriggerMouseButton>(b, loc[$"triggers.button.{b}"])).ToList();
@@ -52,6 +62,7 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
         HoldMilliseconds = gesture.HoldMilliseconds;
         Scope = Scopes.First(s => s.Value == gesture.Scope);
         _loading = false;
+        RefreshClash();
     }
 
     public TriggerGesture Gesture => _gesture;
@@ -89,6 +100,45 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
     public string ThresholdText => DragThreshold == 0 ? SystemLabel : $"{DragThreshold}px";
     public string Summary => GestureText.Describe(_gesture);
 
+    /// <summary>"Another app has also registered Ctrl + Alt + Space…", or null when the shortcut is free.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasClash))] private string? _clashText;
+
+    /// <summary>"Use Ctrl + Alt + Shift + Space", or null when no free shortcut was found.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSuggestion))] private string? _suggestionText;
+
+    public bool HasClash => ClashText is not null;
+    public bool HasSuggestion => SuggestionText is not null;
+
+    /// <summary>Checks again whether another program holds this keyboard shortcut, and what to use instead.</summary>
+    public void RefreshClash()
+    {
+        if (_taken is null || !ShortcutClashes.Clashes(_gesture, _taken))
+        {
+            _suggestion = null;
+            ClashText = SuggestionText = null;
+            return;
+        }
+        var key = _gesture.Key!;
+        _suggestion = ShortcutClashes.Suggest(_gesture, _all(), _taken);
+        ClashText = _loc.Format("triggers.clash", ShortcutClashes.Describe(_gesture.Modifiers, key));
+        SuggestionText = _suggestion is { } free ? _loc.Format("triggers.clash_use", ShortcutClashes.Describe(free, key)) : null;
+    }
+
+    /// <summary>Takes the suggested free shortcut.</summary>
+    [RelayCommand]
+    private void UseSuggestion()
+    {
+        if (_suggestion is not { } modifiers)
+            return;
+        _loading = true;
+        Ctrl = modifiers.HasFlag(ModifierKeys.Ctrl);
+        Alt = modifiers.HasFlag(ModifierKeys.Alt);
+        Shift = modifiers.HasFlag(ModifierKeys.Shift);
+        Meta = modifiers.HasFlag(ModifierKeys.Meta);
+        _loading = false;
+        Commit();
+    }
+
     // Runs before OnPropertyChanged below, which reads every choice.
     partial void OnKindChanged(Choice<TriggerKind>? oldValue, Choice<TriggerKind> newValue) => Choices.Restore(oldValue, newValue, v => Kind = v);
     partial void OnButtonChanged(Choice<TriggerMouseButton>? oldValue, Choice<TriggerMouseButton> newValue) => Choices.Restore(oldValue, newValue, v => Button = v);
@@ -98,9 +148,15 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
     {
         base.OnPropertyChanged(e);
         if (_loading || e.PropertyName is nameof(IsRecording) or nameof(KeyText) or nameof(ThresholdText) or nameof(Summary)
-            or nameof(UsesMouse) or nameof(UsesKey) or nameof(UsesThreshold) or nameof(UsesHold))
+            or nameof(UsesMouse) or nameof(UsesKey) or nameof(UsesThreshold) or nameof(UsesHold)
+            or nameof(ClashText) or nameof(SuggestionText) or nameof(HasClash) or nameof(HasSuggestion))
             return;
+        Commit();
+    }
 
+    /// <summary>Writes the choices into the gesture and saves.</summary>
+    private void Commit()
+    {
         _gesture.Enabled = Enabled;
         _gesture.Menu = Menu.Value;
         _gesture.Kind = Kind.Value;
@@ -113,6 +169,7 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
         _gesture.Scope = Scope.Value;
         OnPropertyChanged(nameof(Summary));
         _save();
+        RefreshClash();
     }
 
     [RelayCommand]
@@ -277,7 +334,7 @@ public sealed partial class TriggersPageViewModel : ObservableObject, IDisposabl
         if (triggers is not null)
             triggers.StatusChanged += OnTriggerStatusChanged;
         foreach (var gesture in store.Settings.Triggers)
-            Gestures.Add(new TriggerGestureViewModel(gesture, loc, Save));
+            Gestures.Add(NewGesture(gesture));
         ExcludedApps = new ExcludedAppsViewModel(store.Settings.ExcludedProcesses, platform, Save);
         Flip = new FlipOptionsViewModel(store, loc, Save);
         CustomActions = new CustomActionsViewModel(store.Settings.CustomActions, loc, Save);
@@ -354,7 +411,7 @@ public sealed partial class TriggersPageViewModel : ObservableObject, IDisposabl
     {
         var gesture = new TriggerGesture { Modifiers = ModifierKeys.Alt, Button = TriggerMouseButton.Left };
         _store.Settings.Triggers.Add(gesture);
-        Gestures.Add(new TriggerGestureViewModel(gesture, _loc, Save));
+        Gestures.Add(NewGesture(gesture));
         Save();
     }
 
@@ -366,5 +423,17 @@ public sealed partial class TriggersPageViewModel : ObservableObject, IDisposabl
         Save();
     }
 
-    private void Save() => _store.SaveSettings();
+    private TriggerGestureViewModel NewGesture(TriggerGesture gesture) =>
+        new(gesture, _loc, Save, _platform is { } platform ? platform.IsShortcutTakenElsewhere : null, () => _store.Settings.Triggers);
+
+    /// <summary>
+    /// Saves, then checks every card's shortcut again: a change to one can free or take the shortcut another one was
+    /// offered.
+    /// </summary>
+    private void Save()
+    {
+        _store.SaveSettings();
+        foreach (var gesture in Gestures)
+            gesture.RefreshClash();
+    }
 }
