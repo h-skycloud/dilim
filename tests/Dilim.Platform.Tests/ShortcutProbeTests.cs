@@ -22,6 +22,8 @@ public sealed class ShortcutProbeTests
     [InlineData("F2", 0x71u)]
     [InlineData("F24", 0x87u)]
     [InlineData("PageDown", 0x22u)]
+    [InlineData("F13", 0x7Cu)]
+    [InlineData("ScrollLock", 0x91u)]
     public void Key_names_become_windows_key_codes(string key, uint expected) =>
         Assert.Equal(expected, ShortcutProbe.VirtualKey(key));
 

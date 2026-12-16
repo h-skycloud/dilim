@@ -22,7 +22,7 @@ public sealed record CropResult(CropStatus Status, string? OutputPath, string? E
 
 public static class CropService
 {
-    private static MagickReadSettings CreateReadSettings(string inputPath)
+    internal static MagickReadSettings CreateReadSettings(string inputPath)
     {
         var ext = Path.GetExtension(inputPath).TrimStart('.').ToLowerInvariant();
         var settings = new MagickReadSettings();

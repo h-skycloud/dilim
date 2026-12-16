@@ -239,6 +239,13 @@
   <Style Selector="Border.order-picture">
     <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
   </Style>
+  <!-- The file name over a picture of the compare tool: readable on light and dark pictures. -->
+  <Style Selector="Border.compare-badge">
+    <Setter Property="Background" Value="#B3000000" />
+  </Style>
+  <Style Selector="Border.compare-badge TextBlock">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
   <Style Selector="Border.order-picture PathIcon">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>

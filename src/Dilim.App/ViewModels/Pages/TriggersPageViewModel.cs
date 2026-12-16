@@ -58,6 +58,8 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
         Meta = gesture.Modifiers.HasFlag(ModifierKeys.Meta);
         Button = Buttons.FirstOrDefault(b => b.Value == gesture.Button) ?? Buttons[0];
         Key = gesture.Key;
+        SpareKeys = [.. KeyNames.SpareKeys.Select(k => new Choice<string>(k, KeyNames.Display(k)))];
+        ShowSpareKey();
         DragThreshold = gesture.DragThreshold;
         HoldMilliseconds = gesture.HoldMilliseconds;
         Scope = Scopes.First(s => s.Value == gesture.Scope);
@@ -97,6 +99,37 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
     public bool UsesThreshold => Kind.Value == TriggerKind.Drag;
     public bool UsesHold => Kind.Value == TriggerKind.Hold;
     public string KeyText => IsRecording ? RecordingLabel : string.IsNullOrEmpty(Key) ? "—" : Key;
+
+    /// <summary>F13–F24, Scroll Lock, Pause: keys a mouse button or a macro keyboard can send. One alone opens the donut.</summary>
+    public IReadOnlyList<Choice<string>> SpareKeys { get; }
+
+    /// <summary>The spare key this shortcut is (alone, no Ctrl/Alt…), or null for any other shortcut.</summary>
+    [ObservableProperty] private Choice<string>? _spareKey;
+
+    private bool _showingSpareKey;
+
+    /// <summary>Picking a spare key makes it the whole shortcut: the key alone, without Ctrl, Alt, Shift or Win.</summary>
+    partial void OnSpareKeyChanged(Choice<string>? value)
+    {
+        if (_showingSpareKey || value is null || _loading)
+            return;
+        _loading = true;
+        Ctrl = Alt = Shift = Meta = false;
+        _loading = false;
+        IsRecording = false;
+        if (Key == value.Value)
+            Commit();
+        else
+            Key = value.Value; // saves
+    }
+
+    /// <summary>Shows in the list the spare key this shortcut is, or nothing.</summary>
+    private void ShowSpareKey()
+    {
+        _showingSpareKey = true;
+        SpareKey = !Ctrl && !Alt && !Shift && !Meta ? SpareKeys.FirstOrDefault(k => k.Value == Key) : null;
+        _showingSpareKey = false;
+    }
     public string ThresholdText => DragThreshold == 0 ? SystemLabel : $"{DragThreshold}px";
     public string Summary => GestureText.Describe(_gesture);
 
@@ -149,7 +182,7 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
         base.OnPropertyChanged(e);
         if (_loading || e.PropertyName is nameof(IsRecording) or nameof(KeyText) or nameof(ThresholdText) or nameof(Summary)
             or nameof(UsesMouse) or nameof(UsesKey) or nameof(UsesThreshold) or nameof(UsesHold)
-            or nameof(ClashText) or nameof(SuggestionText) or nameof(HasClash) or nameof(HasSuggestion))
+            or nameof(ClashText) or nameof(SuggestionText) or nameof(HasClash) or nameof(HasSuggestion) or nameof(SpareKey))
             return;
         Commit();
     }
@@ -170,6 +203,7 @@ public sealed partial class TriggerGestureViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
         _save();
         RefreshClash();
+        ShowSpareKey();
     }
 
     [RelayCommand]

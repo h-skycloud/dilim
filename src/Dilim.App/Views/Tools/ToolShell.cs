@@ -22,6 +22,7 @@ public abstract class ToolShell : Window
 {
     protected readonly ILocalizer Loc;
     private readonly ContentControl _body = new();
+    private readonly ScrollViewer _scroll;
     private readonly Button _close = new(), _primary = new(), _secondary = new(), _show = new();
     private readonly TextBlock _title = new(), _status = new();
     private readonly ProgressBar _bar = new() { Minimum = 0, Maximum = 1, Height = 4, MinWidth = 0, IsVisible = false };
@@ -80,10 +81,10 @@ public abstract class ToolShell : Window
         footerBar.Classes.Add("tool-footer");
 
         _body.Margin = new Thickness(20, 16);
-        var scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         grid.Children.Add(headerBar);
-        Grid.SetRow(scroll, 1); grid.Children.Add(scroll);
+        Grid.SetRow(_scroll, 1); grid.Children.Add(_scroll);
         Grid.SetRow(footerBar, 2); grid.Children.Add(footerBar);
         var card = new Border { Child = grid };
         card.Classes.Add("tool-card");
@@ -104,6 +105,16 @@ public abstract class ToolShell : Window
 
     /// <summary>The tool's content between header and footer.</summary>
     protected Control Body { get => (Control)_body.Content!; set => _body.Content = value; }
+
+    /// <summary>
+    /// False: the content fills the space between header and footer instead of scrolling (a viewer that sizes its
+    /// pictures to the window).
+    /// </summary>
+    protected bool BodyScrolls
+    {
+        get => _scroll.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled;
+        set => _scroll.VerticalScrollBarVisibility = value ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+    }
 
     /// <summary>Text of the main action ("Merge PDFs").</summary>
     protected string PrimaryText
