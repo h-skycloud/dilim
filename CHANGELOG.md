@@ -10,6 +10,26 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.3.1
+
+<!-- update
+level: recommended
+tr: RustyFiles'ta çalışır: klasör pencerelerinde, dock'unda ve masaüstünde kısayol çarkı açar; seçili dosyaları RustyFiles'ın "Betikler açık klasörleri okuyabilsin" ayarıyla okur, ayar kapalıysa hangi ayarın açılacağını söyler
+tr: Görev çubuğu kendini gizlerken Dilim'in kartları ve bildirimleri artık onun altında kalmaz
+en: Works in RustyFiles: the shortcut opens the pie in its folder windows, its dock and on its desktop; the selected files are read through RustyFiles' "Let scripts read the open folders" setting, and while it is off Dilim says which setting to turn on
+en: With a taskbar that hides itself, Dilim's cards and notices no longer go under it
+-->
+
+- **RustyFiles.** Dilim takes RustyFiles' windows (its folders, its dock, the desktop it covers, its preview) for a
+  file manager, so the shortcuts and mouse gestures work in them as in Explorer. The selection shortcut asks RustyFiles
+  what is selected and which folder is open; for that, turn on Settings › Advanced › "Let scripts read the open
+  folders" in RustyFiles. While it is off, a card says so. A clipboard picture is saved in the folder open in
+  RustyFiles. RustyFiles takes Ctrl + Alt for AltGr, so Ctrl + Alt + Space is Space to it and also opens its preview:
+  to open only the pie there, choose another shortcut, or a key no keyboard has.
+- **Cards above a self-hiding taskbar.** With the taskbar set to hide itself (RustyFiles' dock sets it so), Windows
+  leaves it in the screen's working area, and Dilim's cards and notices in the bottom-right corner went under it when it
+  showed. They now stay above it.
+
 ## 1.3.0
 
 <!-- update

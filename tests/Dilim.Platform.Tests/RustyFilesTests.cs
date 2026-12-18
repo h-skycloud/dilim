@@ -1,0 +1,113 @@
+using System.IO.Pipes;
+using System.Runtime.Versioning;
+using System.Text;
+using Dilim.Platform.Windows;
+
+namespace Dilim.Platform.Tests;
+
+/// <summary>
+/// Reading what RustyFiles shows (its folder and selection) through its "Let scripts read the open folders" pipe, so
+/// the selection shortcut works in it as in Explorer.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class RustyFilesTests
+{
+    [Theory]
+    [InlineData("rustyfiles", true)]
+    [InlineData("RustyFiles", true)]
+    [InlineData("directlook", true)]   // its preview: Ctrl + Alt + Space is AltGr + Space to RustyFiles and opens it
+    [InlineData("explorer", false)]
+    [InlineData(null, false)]
+    public void Its_preview_counts_as_RustyFiles(string? process, bool owned) =>
+        Assert.Equal(owned, RustyFiles.Owns(process));
+
+    [Fact]
+    public void The_active_tab_of_the_active_window_is_read()
+    {
+        const string json = """
+            {"version":1,"windows":[
+              {"active":false,"active_tab":0,"tabs":[{"path":"C:\\Other","kind":"folder","selection":["C:\\Other\\x.png"]}]},
+              {"active":true,"active_tab":1,"tabs":[
+                {"path":"C:\\First","kind":"folder","selection":[]},
+                {"path":"C:\\Plans","kind":"folder","selection":["C:\\Plans\\a.dwg","C:\\Plans\\b.pdf"],"cursor":"C:\\Plans\\b.pdf",
+                 "other_path":"D:\\Right","other_kind":"folder","other_selection":["D:\\Right\\c.txt"]}]}]}
+            """;
+        var view = RustyFiles.Parse(json);
+        Assert.True(view.Readable);
+        Assert.Equal(@"C:\Plans", view.Folder);
+        Assert.Equal([@"C:\Plans\a.dwg", @"C:\Plans\b.pdf"], view.Selection);   // the active pane, not the other one
+    }
+
+    [Fact]
+    public void A_single_window_counts_even_when_another_program_has_the_focus()
+    {
+        var view = RustyFiles.Parse("""{"version":1,"windows":[{"active":false,"active_tab":0,"tabs":[{"path":"C:\\A","kind":"folder","selection":["C:\\A\\1.jpg"]}]}]}""");
+        Assert.Equal(@"C:\A", view.Folder);
+        Assert.Equal([@"C:\A\1.jpg"], view.Selection);
+    }
+
+    [Fact]
+    public void Home_or_the_recycle_bin_has_no_folder_but_may_have_a_selection()
+    {
+        var view = RustyFiles.Parse("""{"version":1,"windows":[{"active":true,"active_tab":0,"tabs":[{"path":null,"kind":"home","selection":["C:\\Users\\me\\Desktop\\plan.pdf"]}]}]}""");
+        Assert.True(view.Readable);
+        Assert.Null(view.Folder);
+        Assert.Single(view.Selection);
+    }
+
+    [Theory]
+    [InlineData("""{"version":1,"enabled":false}""")]   // the setting is off
+    [InlineData("not json")]
+    [InlineData("[]")]
+    public void Off_or_unreadable_says_so(string json) =>
+        Assert.False(RustyFiles.Parse(json).Readable);
+
+    [Fact]
+    public void Busy_is_not_off()
+    {
+        // RustyFiles' interface didn't answer in time: the setting is on, so no pointing at it.
+        var view = RustyFiles.Parse("""{"version":1,"error":"rustyfiles did not answer"}""");
+        Assert.True(view.Readable);
+        Assert.Empty(view.Selection);
+    }
+
+    [Theory]
+    [InlineData(0, 1032, 1920, 1032)]      // a self-hiding taskbar inside the 1920 × 1080 working area: cards stop above it
+    [InlineData(0, 1080, 1920, null)]      // a taskbar Windows keeps out of the working area
+    [InlineData(1920, 1032, 3840, null)]   // the taskbar of the other screen
+    public void Cards_stay_above_a_self_hiding_taskbar(int barLeft, int barTop, int barRight, int? expected) =>
+        Assert.Equal(expected, Taskbar.Inside(barLeft, barTop, barRight, 0, 0, 1920, 1080));
+
+    [Fact]
+    public void The_pipe_is_read_to_its_end()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Skip("RustyFiles' pipe is a Windows named pipe.");
+        var name = "dilim-test-rustyfiles-" + Guid.NewGuid().ToString("N")[..8];
+        const string answer = """{"version":1,"windows":[{"active":true,"active_tab":0,"tabs":[{"path":"C:\\Ş","kind":"folder","selection":["C:\\Ş\\çizim.dwg"]}]}]}""";
+        // Like RustyFiles: one text per connection, then the pipe closes.
+        var serving = Task.Run(() =>
+        {
+            using var server = new NamedPipeServerStream(name, PipeDirection.Out);
+            server.WaitForConnection();
+            var bytes = Encoding.UTF8.GetBytes(answer);
+            server.Write(bytes);
+            server.Flush();
+            server.WaitForPipeDrain();
+        });
+        var text = RustyFiles.Ask(name, TimeSpan.FromSeconds(5));
+        serving.Wait(TimeSpan.FromSeconds(5));
+        Assert.Equal(answer, text);
+        Assert.Equal([@"C:\Ş\çizim.dwg"], RustyFiles.Parse(text!).Selection);
+    }
+
+    [Fact]
+    public void A_pipe_that_isnt_there_answers_nothing_in_time()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Skip("RustyFiles' pipe is a Windows named pipe.");
+        var started = DateTime.UtcNow;
+        Assert.Null(RustyFiles.Ask("dilim-test-nobody-" + Guid.NewGuid().ToString("N")[..8], TimeSpan.FromMilliseconds(300)));
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
+    }
+}

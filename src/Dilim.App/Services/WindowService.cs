@@ -221,7 +221,7 @@ public sealed class WindowService(ILocalizer loc, IServiceProvider services, Mem
     public void ShowShortcutClashNotice(string text)
     {
         _shortcutClashNotice?.Close();
-        var notice = new ShortcutClashNoticeWindow(text, () => ShowMain("triggers"));
+        var notice = new CornerNoticeWindow(loc["triggers.clash_notice_title"], text, loc["triggers.clash_notice_change"], () => ShowMain("triggers"));
         notice.Closed += (_, _) =>
         {
             if (_shortcutClashNotice == notice)
@@ -231,7 +231,26 @@ public sealed class WindowService(ILocalizer loc, IServiceProvider services, Mem
         notice.Show();
     }
 
-    private ShortcutClashNoticeWindow? _shortcutClashNotice;
+    private CornerNoticeWindow? _shortcutClashNotice;
+
+    /// <summary>
+    /// Shows "Dilim can't see RustyFiles' selection" in the bottom-right corner, with the RustyFiles setting to turn on;
+    /// an earlier one closes. Shown each time the shortcut meets it, as each time it would otherwise do nothing.
+    /// </summary>
+    public void ShowRustyFilesNotice()
+    {
+        _rustyFilesNotice?.Close();
+        var notice = new CornerNoticeWindow(loc["rustyfiles.notice_title"], loc["rustyfiles.notice_text"], null, null);
+        notice.Closed += (_, _) =>
+        {
+            if (_rustyFilesNotice == notice)
+                _rustyFilesNotice = null;
+        };
+        _rustyFilesNotice = notice;
+        notice.Show();
+    }
+
+    private CornerNoticeWindow? _rustyFilesNotice;
 
     /// <summary>
     /// Shows the "Dilim can't convert .ncm files yet" card with "Request this format", replacing an earlier one.

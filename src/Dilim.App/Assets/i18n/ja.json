@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "ショートカットの競合",
   "triggers.clash_notice_text": "{0} は別のアプリでも使われています。押すと両方が動作する場合があります。「ショートカット」ページで変更できます。",
   "triggers.clash_notice_change": "ショートカットを変更",
+  "rustyfiles.notice_title": "RustyFiles の選択が Dilim から見えません",
+  "rustyfiles.notice_text": "RustyFiles で選んだファイルをショートカットで開くには、RustyFiles の 設定 › 高度な設定 › 「スクリプトに開いているフォルダーの読み取りを許可」をオンにしてください。ファイルをドーナツメニューにドラッグする操作は、この設定なしでも使えます。",
   "clipboard.file_name": "クリップボード {0}",
   "toolbar.title": "ドーナツメニュー",
   "toolbar.step_profile": "1. プロファイルを選択",

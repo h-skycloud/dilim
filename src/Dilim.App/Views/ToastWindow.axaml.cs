@@ -72,7 +72,7 @@ public partial class ToastWindow : Window
         var screen = Screens.Primary;
         if (screen is null)
             return;
-        var area = screen.WorkingArea;
+        var area = CornerArea.Of(screen);
         var scaling = screen.Scaling;
         var width = (int)Math.Ceiling(Bounds.Width * scaling);
         var height = (int)Math.Ceiling(Bounds.Height * scaling);

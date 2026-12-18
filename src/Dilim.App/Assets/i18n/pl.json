@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "Konflikt skrótu",
   "triggers.clash_notice_text": "Inna aplikacja też używa {0}. Naciśnięcie może uruchomić obie; możesz to zmienić na stronie Skróty.",
   "triggers.clash_notice_change": "Zmień skrót",
+  "rustyfiles.notice_title": "Dilim nie widzi zaznaczenia w RustyFiles",
+  "rustyfiles.notice_text": "Aby skrót otwierał pliki zaznaczone w RustyFiles, włącz w RustyFiles Ustawienia › Zaawansowane › „Zezwalaj skryptom na odczyt otwartych folderów”. Przeciąganie plików na pasek-pierścień działa i bez tego.",
   "clipboard.file_name": "Schowek {0}",
   "toolbar.title": "Pasek-pierścień",
   "toolbar.step_profile": "1. Wybierz profil",

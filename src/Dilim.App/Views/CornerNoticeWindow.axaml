@@ -1,8 +1,8 @@
-<!-- "Another app uses this shortcut too" card in the bottom-right corner, shown once per shortcut (ShortcutClashes):
-     another program registered one of Dilim's keyboard shortcuts, so pressing it works in both. -->
+<!-- A card in the bottom-right corner: a title, a few words and at most one button. "Another app uses this shortcut
+     too" (ShortcutClashes), "Dilim can't see RustyFiles' selection" (RustyFiles' setting is off). -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="Dilim.App.Views.ShortcutClashNoticeWindow"
+        x:Class="Dilim.App.Views.CornerNoticeWindow"
         Title="Dilim"
         Width="380"
         SizeToContent="Height"
@@ -22,13 +22,11 @@
           <Button DockPanel.Dock="Right" Classes="tool-close small" VerticalAlignment="Top" Click="OnClose">
             <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Close}" />
           </Button>
-          <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
-                     Text="{DynamicResource triggers.clash_notice_title}" />
+          <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
         <TextBlock x:Name="BodyText" Classes="caption" TextWrapping="Wrap" />
-        <WrapPanel Margin="0,2,0,0">
-          <Button Classes="accent" Click="OnChange" Padding="12,5" Margin="0,0,8,6"
-                  Content="{DynamicResource triggers.clash_notice_change}" />
+        <WrapPanel x:Name="Actions" Margin="0,2,0,0">
+          <Button x:Name="ActionButton" Classes="accent" Click="OnAction" Padding="12,5" Margin="0,0,8,6" />
         </WrapPanel>
       </StackPanel>
     </DockPanel>

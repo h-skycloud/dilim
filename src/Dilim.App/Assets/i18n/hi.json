@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "शॉर्टकट टकराव",
   "triggers.clash_notice_text": "कोई दूसरा ऐप भी {0} इस्तेमाल करता है। दबाने पर दोनों चल सकते हैं; आप इसे शॉर्टकट पेज पर बदल सकते हैं।",
   "triggers.clash_notice_change": "शॉर्टकट बदलें",
+  "rustyfiles.notice_title": "Dilim को RustyFiles का चयन नहीं दिखता",
+  "rustyfiles.notice_text": "RustyFiles में चुनी गई फ़ाइलें शॉर्टकट से खोलने के लिए RustyFiles में सेटिंग्स › उन्नत › “स्क्रिप्ट को खुले फ़ोल्डर पढ़ने दें” चालू करें। फ़ाइलों को डोनट मेनू पर खींचना इसके बिना भी काम करता है।",
   "clipboard.file_name": "क्लिपबोर्ड {0}",
   "toolbar.title": "डोनट टूलबार",
   "toolbar.step_profile": "1. प्रोफ़ाइल चुनें",

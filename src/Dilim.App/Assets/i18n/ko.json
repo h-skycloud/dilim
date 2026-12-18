@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "단축키 충돌",
   "triggers.clash_notice_text": "다른 앱도 {0}을(를) 사용합니다. 누르면 둘 다 실행될 수 있습니다. '단축키' 페이지에서 바꿀 수 있습니다.",
   "triggers.clash_notice_change": "단축키 변경",
+  "rustyfiles.notice_title": "Dilim이 RustyFiles의 선택을 볼 수 없어요",
+  "rustyfiles.notice_text": "RustyFiles에서 선택한 파일을 단축키로 열려면 RustyFiles의 설정 › 고급 › “스크립트가 열린 폴더를 읽도록 허용”을 켜 주세요. 파일을 원형 툴바로 끌어다 놓는 건 이 설정 없이도 돼요.",
   "clipboard.file_name": "클립보드 {0}",
   "toolbar.title": "원형 툴바",
   "toolbar.step_profile": "1. 프로필 선택",
