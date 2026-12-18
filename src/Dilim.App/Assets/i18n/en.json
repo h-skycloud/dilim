@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "Shortcut clash",
   "triggers.clash_notice_text": "Another app also uses {0}. Pressing it may run both; you can change it on the Shortcuts page.",
   "triggers.clash_notice_change": "Change shortcut",
+  "rustyfiles.notice_title": "Dilim can't see RustyFiles' selection",
+  "rustyfiles.notice_text": "For the shortcut to open the files you select in RustyFiles, turn on Settings › Advanced › “Let scripts read the open folders” in RustyFiles. Dragging files onto the donut works without it.",
   "clipboard.file_name": "Clipboard {0}",
   "toolbar.title": "Donut toolbar",
   "toolbar.step_profile": "1. Choose a profile",

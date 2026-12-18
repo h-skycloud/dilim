@@ -90,13 +90,29 @@ public partial class App : Application
             _selectionPending = true;
             try
             {
-                var files = OperatingSystem.IsWindows() && platform is Dilim.Platform.Windows.WindowsPlatformServices windowsSelection
-                    ? await windowsSelection.GetFileManagerSelectionAsync()
-                    : OperatingSystem.IsMacOS() ? await Task.Run(platform.GetFileManagerSelection) : platform.GetFileManagerSelection();
+                IReadOnlyList<string> files;
+                var rustyFilesUnreadable = false;
+                if (OperatingSystem.IsWindows() && platform is Dilim.Platform.Windows.WindowsPlatformServices windowsSelection)
+                {
+                    var selection = await windowsSelection.GetFileManagerSelectionAsync();
+                    files = selection.Files;
+                    rustyFilesUnreadable = selection.RustyFilesUnreadable;
+                }
+                else
+                    files = OperatingSystem.IsMacOS() ? await Task.Run(platform.GetFileManagerSelection) : platform.GetFileManagerSelection();
                 var mode = e.Gesture?.Menu ?? PieMode.Convert;
                 var fromKeys = e.Gesture?.Kind == TriggerKind.KeyChord;
                 if (files.Count > 0 && !store.Settings.Paused)
                     radial.ShowForFiles(e.X, e.Y, files, mode: mode, fromKeys: fromKeys);
+                // RustyFiles in front, its "Let scripts read the open folders" off: say which setting, rather than open
+                // the clipboard's picture as if nothing were selected.
+                else if (rustyFilesUnreadable)
+                {
+                    if (Throttle.TryEnter("rustyfiles-unreadable", out var held))
+                        log.LogInformation("The selection shortcut can't read RustyFiles: its \"Let scripts read the open folders\" setting is off{Held}",
+                            LogThrottle.HeldText(held));
+                    AppHost.Get<WindowService>().ShowRustyFilesNotice();
+                }
                 // Nothing selected but a picture on the clipboard: convert it, or open a tool on it, in the folder in front.
                 else if (files.Count == 0 && mode != PieMode.Actions && OperatingSystem.IsWindows()
                          && platform is Dilim.Platform.Windows.WindowsPlatformServices windowsClipboard

@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "Kısayol çakışması",
   "triggers.clash_notice_text": "{0} kısayolunu başka bir uygulama da kullanıyor. Basınca ikisi birden çalışabilir; Kısayollar sayfasından değiştirebilirsiniz.",
   "triggers.clash_notice_change": "Kısayolu değiştir",
+  "rustyfiles.notice_title": "RustyFiles'taki seçim görünmüyor",
+  "rustyfiles.notice_text": "Kısayolun RustyFiles'ta seçtiğiniz dosyaları açabilmesi için RustyFiles'ta Ayarlar › Gelişmiş › “Betikler açık klasörleri okuyabilsin” seçeneğini açın. Dosyaları çarka sürüklemek bu ayar olmadan da çalışır.",
   "clipboard.file_name": "Pano {0}",
   "toolbar.title": "Çark düzenleyici",
   "toolbar.step_profile": "1. Profil seçin",

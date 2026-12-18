@@ -40,6 +40,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
         "OneCommander",
         "Q-Dir",
         "FreeCommander",
+        RustyFiles.ProcessName,        // its folder windows, its dock and the desktop it covers
+        RustyFiles.PreviewProcessName, // its preview of the selected item
     };
 
     public void RaiseTopmost(nint windowHandle)
@@ -80,25 +82,45 @@ public sealed class WindowsPlatformServices : IPlatformServices
     public IReadOnlyList<string> GetFileManagerSelection()
     {
         var foreground = NativeMethods.GetForegroundWindow();
-        return foreground == 0 ? [] : SelectionOf(foreground, SelectionDiagnostics);
+        if (foreground == 0)
+            return [];
+        return IsRustyFiles(foreground) ? Existing(RustyFiles.Read().Selection) : SelectionOf(foreground, SelectionDiagnostics);
     }
 
     public Action<string>? SelectionDiagnostics { get; set; }
 
-    /// <summary>Explorer can briefly report an empty selection just after activation. Retry without blocking the UI.</summary>
-    public async Task<IReadOnlyList<string>> GetFileManagerSelectionAsync()
+    /// <summary>
+    /// The selection of the file manager in front. Explorer can briefly report an empty selection just after
+    /// activation: retried without blocking the UI. RustyFiles is asked through its pipe, off the UI thread.
+    /// </summary>
+    public async Task<FileManagerSelection> GetFileManagerSelectionAsync()
     {
         var foreground = NativeMethods.GetForegroundWindow();
-        if (foreground == 0) return [];
+        if (foreground == 0) return FileManagerSelection.None;
+        if (IsRustyFiles(foreground))
+        {
+            var view = await Task.Run(RustyFiles.Read);
+            return new FileManagerSelection(Existing(view.Selection), RustyFilesUnreadable: !view.Readable);
+        }
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            if (NativeMethods.GetForegroundWindow() != foreground) return [];
+            if (NativeMethods.GetForegroundWindow() != foreground) return FileManagerSelection.None;
             var selected = SelectionOf(foreground, SelectionDiagnostics);
-            if (selected.Count > 0) return selected;
+            if (selected.Count > 0) return new FileManagerSelection(selected, false);
             if (attempt < 2) await Task.Delay(100);
         }
-        return [];
+        return FileManagerSelection.None;
     }
+
+    /// <summary>True when <paramref name="window"/> (or the top-level window it belongs to) is RustyFiles' or its preview's.</summary>
+    private static bool IsRustyFiles(nint window)
+    {
+        var root = NativeMethods.GetAncestor(window, NativeMethods.GA_ROOT);
+        return RustyFiles.Owns(ProcessNameOf(root == 0 ? window : root));
+    }
+
+    private static IReadOnlyList<string> Existing(IReadOnlyList<string> paths) =>
+        [.. paths.Where(path => File.Exists(path) || Directory.Exists(path))];
 
     /// <summary>The selected files of an Explorer window; with tabs, of its active tab (see <see cref="ExplorerTabs"/>).</summary>
     internal static IReadOnlyList<string> SelectionOf(nint foreground, Action<string>? trace = null) =>
@@ -131,6 +153,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
             root = foreground;
         if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW")
             return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
+        if (IsRustyFiles(root))
+            return RustyFiles.Read().Folder is { } open && Directory.Exists(open) ? open : null;
         return FromExplorer<string>(root, null, (window, _) =>
         {
             string path = window.Document.Folder.Self.Path;
@@ -393,4 +417,11 @@ public sealed class WindowsPlatformServices : IPlatformServices
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
+}
+
+/// <summary>The selected files of the file manager in front.</summary>
+/// <param name="RustyFilesUnreadable">RustyFiles is in front but doesn't say what is selected: its setting is off.</param>
+public sealed record FileManagerSelection(IReadOnlyList<string> Files, bool RustyFilesUnreadable)
+{
+    public static readonly FileManagerSelection None = new([], false);
 }

@@ -43,7 +43,7 @@ public partial class ElevationNoticeWindow : Window
         var screen = Screens.Primary;
         if (screen is null)
             return;
-        var area = screen.WorkingArea;
+        var area = CornerArea.Of(screen);
         var width = (int)Math.Ceiling(Bounds.Width * screen.Scaling);
         var height = (int)Math.Ceiling(Bounds.Height * screen.Scaling);
         Position = new PixelPoint(area.Right - width - ScreenMargin, area.Bottom - height - ScreenMargin);

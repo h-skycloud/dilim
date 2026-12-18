@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "快捷键冲突",
   "triggers.clash_notice_text": "另一个应用也在使用 {0}。按下时两者可能都会运行；可以在“快捷操作”页面中更改。",
   "triggers.clash_notice_change": "更改快捷键",
+  "rustyfiles.notice_title": "Dilim 看不到 RustyFiles 中的选择",
+  "rustyfiles.notice_text": "要用快捷键打开在 RustyFiles 中选中的文件，请在 RustyFiles 的 设置 › 高级选项 › “允许脚本读取已打开的文件夹” 中开启。把文件拖到环形工具栏上无需此设置。",
   "clipboard.file_name": "剪贴板 {0}",
   "toolbar.title": "环形工具栏",
   "toolbar.step_profile": "1. 选择配置",

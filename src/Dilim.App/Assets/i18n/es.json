@@ -381,6 +381,8 @@
   "triggers.clash_notice_title": "Conflicto de atajo",
   "triggers.clash_notice_text": "Otra aplicación también usa {0}. Al pulsarlo pueden ejecutarse las dos; puede cambiarlo en la página Atajos.",
   "triggers.clash_notice_change": "Cambiar atajo",
+  "rustyfiles.notice_title": "Dilim no ve la selección de RustyFiles",
+  "rustyfiles.notice_text": "Para que el atajo abra los archivos que seleccionas en RustyFiles, activa en RustyFiles Configuración › Avanzado › «Permitir que los scripts lean las carpetas abiertas». Arrastrar archivos al menú circular funciona sin ello.",
   "clipboard.file_name": "Portapapeles {0}",
   "toolbar.title": "Menú circular",
   "toolbar.step_profile": "1. Elige un perfil",

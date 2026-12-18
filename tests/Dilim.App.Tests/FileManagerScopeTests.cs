@@ -16,6 +16,8 @@ public class FileManagerScopeTests
     [InlineData("dopus.lister", "dopus")]
     [InlineData("TTOTAL_CMD", "TOTALCMD64")]
     [InlineData("ThunderRT6FormDC", "XYplorer")]
+    [InlineData("Zed::Window", "rustyfiles")]   // RustyFiles: its folders, its dock, the desktop it covers
+    [InlineData("Zed::Window", "directlook")]   // and its preview, which Ctrl + Alt + Space opens in it
     public void Explorer_the_desktop_and_other_file_managers_count(string windowClass, string process) =>
         Assert.True(WindowsPlatformServices.IsFileManager(windowClass, process));
 
