@@ -1,0 +1,15 @@
+<SyntaxDefinition name="Hashes" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#5F8A4E" />
+  <Color name="String" foreground="#A8562A" />
+  <Color name="Number" foreground="#8A4FB0" />
+  <Color name="Keyword" foreground="#2F62C9" />
+  <Color name="Name" foreground="#1F7F86" />
+  <RuleSet ignoreCase="true">
+    <Span color="Comment"><Begin>(?&lt;=^|\s)\#|^\s*;|^\s*rem\s|^\s*::|^\s*--</Begin></Span>
+    <Span color="String"><Begin>"</Begin><End>"</End><RuleSet><Span begin="\\" end="." /></RuleSet></Span>
+    <Span color="String"><Begin>'</Begin><End>'</End><RuleSet><Span begin="\\" end="." /></RuleSet></Span>
+    <Keywords color="Keyword"><Word>alias</Word><Word>and</Word><Word>arg</Word><Word>begin</Word><Word>break</Word><Word>call</Word><Word>case</Word><Word>class</Word><Word>cmd</Word><Word>def</Word><Word>defmodule</Word><Word>defn</Word><Word>del</Word><Word>do</Word><Word>done</Word><Word>echo</Word><Word>elif</Word><Word>else</Word><Word>elseif</Word><Word>elsif</Word><Word>end</Word><Word>endif</Word><Word>ensure</Word><Word>entrypoint</Word><Word>env</Word><Word>esac</Word><Word>eval</Word><Word>exit</Word><Word>export</Word><Word>expose</Word><Word>false</Word><Word>fi</Word><Word>for</Word><Word>foreach</Word><Word>from</Word><Word>function</Word><Word>goto</Word><Word>if</Word><Word>in</Word><Word>include</Word><Word>let</Word><Word>local</Word><Word>loop</Word><Word>module</Word><Word>new</Word><Word>nil</Word><Word>no</Word><Word>not</Word><Word>null</Word><Word>off</Word><Word>on</Word><Word>or</Word><Word>print</Word><Word>raise</Word><Word>require</Word><Word>rescue</Word><Word>return</Word><Word>run</Word><Word>select</Word><Word>set</Word><Word>setlocal</Word><Word>shift</Word><Word>source</Word><Word>sub</Word><Word>then</Word><Word>true</Word><Word>until</Word><Word>use</Word><Word>var</Word><Word>volume</Word><Word>when</Word><Word>where</Word><Word>while</Word><Word>workdir</Word><Word>yes</Word><Word>yield</Word></Keywords>
+    <Rule color="Name">^\s*\[.*\]\s*$|^\s*-?\s*[\w.\-"/]+(?=\s*[:=])|\$\{?\w+\}?|%\w+%</Rule>
+    <Rule color="Number">\b0[xX][0-9a-fA-F]+\b|(?&lt;![\w.])\d+(\.\d+)?([eE][+-]?\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

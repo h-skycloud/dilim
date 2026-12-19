@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 
 namespace Dilim.App.Controls;
 
@@ -56,12 +57,12 @@ public static class CompareGeometry
     /// The view after zooming by <paramref name="factor"/> around <paramref name="pointer"/>: the point of the picture
     /// under the pointer stays under it.
     /// </summary>
-    public static (double Zoom, Point Center) ZoomAt(Size pane, Size picture, double zoom, Point center, Point pointer, double factor)
+    public static (double Zoom, Point Center) ZoomAt(Size pane, Size picture, double zoom, Point center, Point pointer, double factor, double fit = 1)
     {
-        var frame = Frame(pane, picture, zoom, center);
+        var frame = Frame(pane, picture, zoom * fit, center);
         if (frame.Width <= 0)
             return (zoom, center);
-        var target = Math.Clamp(zoom * factor, CompareView.MinZoom, CompareView.MaxZoom);
+        var target = Math.Clamp(zoom * factor, CompareView.MinZoom, Math.Max(CompareView.MaxZoom, 1 / fit));
         var at = new Point((pointer.X - frame.X) / frame.Width, (pointer.Y - frame.Y) / frame.Height);
         var size = new Size(frame.Width / zoom * target, frame.Height / zoom * target);
         var left = pointer.X - at.X * size.Width;
@@ -147,6 +148,30 @@ public sealed class ComparePane : Control
     /// </summary>
     public bool AsLayers { get; init; }
 
+    /// <summary>A checkerboard behind the picture shows where it is see-through.</summary>
+    public bool Checkerboard { get; init; }
+
+    /// <summary>
+    /// The most a fitted picture is enlarged: 1 leaves an icon of 32 pixels at its own size in the middle. No limit
+    /// unless set (pictures to compare fill their panes).
+    /// </summary>
+    public double MaxFit { get; init; } = double.PositiveInfinity;
+
+    /// <summary>Light squares behind transparent pixels.</summary>
+    internal static readonly IBrush Checks = new DrawingBrush
+    {
+        TileMode = TileMode.Tile,
+        DestinationRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute),
+        Drawing = new DrawingGroup
+        {
+            Children =
+            {
+                new GeometryDrawing { Brush = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)), Geometry = Geometry.Parse("M0,0H16V16H0Z") },
+                new GeometryDrawing { Brush = new SolidColorBrush(Color.FromRgb(0xE4, 0xE4, 0xE4)), Geometry = Geometry.Parse("M0,0H8V8H0Z M8,8H16V16H8Z") },
+            },
+        },
+    };
+
     public CompareView View
     {
         get => _view;
@@ -162,9 +187,30 @@ public sealed class ComparePane : Control
 
     private Size Picture => Layers.Count > 0 ? Layers[0].PixelSize : default;
 
+    /// <summary>
+    /// The pane the picture is fitted into. With <see cref="MaxFit"/> a small picture is fitted into a smaller one, so
+    /// "fitted" means its own size.
+    /// </summary>
+    private Rect Frame(double zoom, Point center)
+    {
+        var fit = FitLimit;
+        return CompareGeometry.Frame(Bounds.Size, Picture, zoom * fit, center);
+    }
+
+    private double FitLimit
+    {
+        get
+        {
+            if (double.IsPositiveInfinity(MaxFit) || Layers.Count == 0)
+                return 1;
+            var actual = CompareGeometry.ActualSize(Bounds.Size, Picture, Layers[0].Original.Width, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+            return Math.Min(1, actual * MaxFit);
+        }
+    }
+
     /// <summary>The zoom at which the bottom picture is at 100 %.</summary>
     public double ActualSizeZoom => Layers.Count == 0 ? 1
-        : CompareGeometry.ActualSize(Bounds.Size, Picture, Layers[0].Original.Width, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        : CompareGeometry.ActualSize(Bounds.Size, Picture, Layers[0].Original.Width, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1) / FitLimit;
 
     /// <summary>Fitted ⇄ 100 % around <paramref name="pointer"/>.</summary>
     public void ToggleActualSize(Point pointer)
@@ -179,7 +225,7 @@ public sealed class ComparePane : Control
 
     public void ZoomAt(Point pointer, double factor)
     {
-        var (zoom, center) = CompareGeometry.ZoomAt(Bounds.Size, Picture, _view.Zoom, _view.Center, pointer, factor);
+        var (zoom, center) = CompareGeometry.ZoomAt(Bounds.Size, Picture, _view.Zoom, _view.Center, pointer, factor, FitLimit);
         _view.Set(zoom, center);
     }
 
@@ -188,9 +234,11 @@ public sealed class ComparePane : Control
         base.Render(context);
         if (Layers.Count == 0)
             return;
-        var frame = CompareGeometry.Frame(Bounds.Size, Picture, _view.Zoom, _view.Center);
+        var frame = Frame(_view.Zoom, _view.Center);
         if (frame.Width <= 0)
             return;
+        if (Checkerboard && Layers[0].Bitmap.AlphaFormat != AlphaFormat.Opaque)
+            context.DrawRectangle(Checks, null, frame);
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         foreach (var layer in Layers)
         {
@@ -235,7 +283,7 @@ public sealed class ComparePane : Control
         if (_dragFrom is not { } from)
             return;
         var now = e.GetPosition(this);
-        _view.Set(_view.Zoom, CompareGeometry.Pan(Bounds.Size, Picture, _view.Zoom, _view.Center, now - from));
+        _view.Set(_view.Zoom, CompareGeometry.Pan(Bounds.Size, Picture, _view.Zoom * FitLimit, _view.Center, now - from));
         _dragFrom = now;
     }
 

@@ -141,7 +141,7 @@ public sealed class RangeBar : Control
 
     public override void Render(DrawingContext context)
     {
-        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, out var v) && v is IBrush b ? b : fallback;
+        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, ActualThemeVariant, out var v) && v is IBrush b ? b : fallback;
         context.DrawRectangle(Resource("SurfaceAltBrush", Brushes.WhiteSmoke), null, new RoundedRect(new Rect(Bounds.Size), 10));
         var r = new Rect(X(Box.Start), 0, Math.Max(8, X(Box.End) - X(Box.Start)), Bounds.Height);
         context.DrawRectangle(IsSelected ? Resource("AccentBrush", Brushes.OrangeRed) : new SolidColorBrush(Color.FromArgb(150, 243, 91, 40)), null, r, 10, 10);

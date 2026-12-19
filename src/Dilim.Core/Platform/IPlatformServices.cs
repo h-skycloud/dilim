@@ -88,6 +88,24 @@ public interface IPlatformServices
     /// </summary>
     bool? IsShortcutTakenElsewhere(Settings.ModifierKeys modifiers, string key) => null;
 
+    /// <summary>
+    /// True when the list of files of the file manager in front has the keyboard focus and nothing is being typed
+    /// there, so that Space can mean "preview the selected file". False where the platform can't tell.
+    /// </summary>
+    bool IsFileListFocused => false;
+
+    /// <summary>True while a file manager whose selection an open preview can follow is in front.</summary>
+    bool IsFileManagerInFront => false;
+
+    /// <summary>Puts a window above the other normal ones; the window in front keeps the keyboard focus.</summary>
+    void RaiseWithoutActivating(nint windowHandle) { }
+
+    /// <summary>The name of a running program that opens its own preview with Space too (QuickLook), or null.</summary>
+    string? OtherSpacePreview => null;
+
+    /// <summary>The default speakers for 16-bit stereo samples, or null when there are none (or none are supported).</summary>
+    IAudioOutput? OpenAudioOutput(int sampleRate) => null;
+
     /// <summary>System drag threshold in the same units as screen coordinates.</summary>
     int SystemDragThreshold { get; }
 

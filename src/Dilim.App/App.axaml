@@ -21,6 +21,7 @@
 
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <StyleInclude Source="avares://Dilim/Styles/Soft.axaml" />
     <StyleInclude Source="avares://Dilim/Styles/Controls.axaml" />
     <StyleInclude Source="avares://Dilim/Styles/TagEditor.axaml" />

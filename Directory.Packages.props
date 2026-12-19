@@ -12,6 +12,8 @@
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <!-- The text view of the preview (MIT). -->
+    <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageVersion Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
@@ -53,6 +55,8 @@
          stream sizes of untrusted .msg files; brings OpenMcdf (MPL-2.0), RtfPipe and UTF.Unknown (MPL-1.1). -->
     <PackageVersion Include="MsgReader" Version="6.2.0" />
     <PackageVersion Include="SharpGLTF.Core" Version="1.0.7" />
+    <!-- SketchUp (.skp) files for the preview: MIT, managed code without dependencies, version 3 to the current one. -->
+    <PackageVersion Include="OpenSkp" Version="1.11.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

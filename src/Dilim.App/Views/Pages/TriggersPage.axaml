@@ -211,6 +211,22 @@
       </StackPanel>
     </Border>
 
+    <!-- The preview window -->
+    <Border x:Name="PreviewCard" Classes="card">
+      <StackPanel Spacing="12" DataContext="{Binding Flip}" x:DataType="vm:FlipOptionsViewModel">
+        <TextBlock Classes="label" Text="{DynamicResource triggers.preview_title}" />
+        <DockPanel>
+          <ToggleSwitch x:Name="PreviewWithSpace" DockPanel.Dock="Right" OnContent="{x:Null}" OffContent="{x:Null}" MinWidth="0"
+                        Margin="12,0,0,0" VerticalAlignment="Center" IsChecked="{Binding PreviewWithSpace}"
+                        AutomationProperties.Name="{DynamicResource triggers.preview_space}" />
+          <StackPanel Spacing="2">
+            <TextBlock Text="{DynamicResource triggers.preview_space}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption" Text="{DynamicResource triggers.preview_space_hint}" TextWrapping="Wrap" />
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
     <!-- The user's own slices on the file actions pie -->
     <Border x:Name="CustomActionsCard" Classes="card">
       <StackPanel Spacing="10" DataContext="{Binding CustomActions}" x:DataType="vm:CustomActionsViewModel">

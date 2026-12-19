@@ -32,6 +32,7 @@
     <PackageReference Include="Tomlyn" />
     <PackageReference Include="MsgReader" />
     <PackageReference Include="SharpGLTF.Core" />
+    <PackageReference Include="OpenSkp" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 

@@ -39,6 +39,27 @@ public static class RustyFiles
         || string.Equals(processName, PreviewProcessName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// True while Space in RustyFiles opens its own preview (Settings › DirectLook, on unless the user turned it off):
+    /// Dilim leaves the key to it then. Read from its settings file, which is small and changes rarely.
+    /// </summary>
+    public static bool PreviewsWithSpace()
+    {
+        try
+        {
+            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rustyfiles", "settings.toml");
+            return !File.Exists(file) || PreviewsWithSpace(File.ReadAllText(file));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    internal static bool PreviewsWithSpace(string settings) =>
+        PreviewKeys.DirectLookSetting().Match(settings) is not { Success: true } match
+        || match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// RustyFiles' answer waits for its interface thread (at most 2 s on its side); a file manager that takes longer
     /// than this is treated as not answering, so the shortcut never hangs.
     /// </summary>

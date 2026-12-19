@@ -55,6 +55,21 @@ internal static class CadFile
         }
     }
 
+    /// <summary>The small picture AutoCAD stores in a DWG, as PNG; null when there is none. Takes a millisecond.</summary>
+    public static byte[]? ReadThumbnail(string path)
+    {
+        try
+        {
+            using var reader = new DwgReader(path);
+            var preview = reader.ReadPreview();
+            return preview is { Code: DwgPreview.PreviewType.Png, RawImage.Length: > 0 } ? preview.RawImage : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null; // only a placeholder: the drawing itself says what is wrong
+        }
+    }
+
     /// <summary>Writes the drawing as an AutoCAD 2018 DXF (ASCII) or DWG.</summary>
     public static void Write(CadDocument document, string path, string format, Action<string>? warning = null)
     {

@@ -241,6 +241,16 @@ public sealed class WindowsPlatformServices : IPlatformServices
         return $"{NativeMethods.ClassNameOf(root)} / {ProcessNameOf(root) ?? "?"}";
     }
 
+    public bool IsFileListFocused => PreviewKeys.FileListFocused();
+
+    public bool IsFileManagerInFront => PreviewKeys.FileManagerInFront();
+
+    public void RaiseWithoutActivating(nint windowHandle) => PreviewKeys.RaiseWithoutActivating(windowHandle);
+
+    public IAudioOutput? OpenAudioOutput(int sampleRate) => WaveOutput.Open(sampleRate);
+
+    public string? OtherSpacePreview => PreviewKeys.IsQuickLookRunning() ? "QuickLook" : null;
+
     public bool? IsShortcutTakenElsewhere(Core.Settings.ModifierKeys modifiers, string key) => ShortcutProbe.IsTaken(modifiers, key);
 
     public int SystemDragThreshold => Math.Max(2, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDRAG));
@@ -361,7 +371,7 @@ public sealed class WindowsPlatformServices : IPlatformServices
         return hwnd == 0 ? 0 : NativeMethods.GetAncestor(hwnd, NativeMethods.GA_ROOT);
     }
 
-    private static string? ProcessNameOf(nint hwnd)
+    internal static string? ProcessNameOf(nint hwnd)
     {
         NativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
         if (pid == 0)

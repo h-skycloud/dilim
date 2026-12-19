@@ -252,6 +252,22 @@ public sealed class WindowService(ILocalizer loc, IServiceProvider services, Mem
 
     private CornerNoticeWindow? _rustyFilesNotice;
 
+    /// <summary>Says once that another program (QuickLook) opens its own preview on Space too; the button turns Dilim's off.</summary>
+    public void ShowOtherPreviewNotice(string other, Action turnOff)
+    {
+        _otherPreviewNotice?.Close();
+        var notice = new CornerNoticeWindow(loc["preview.other_title"], loc.Format("preview.other_text", other), loc["preview.other_action"], turnOff);
+        notice.Closed += (_, _) =>
+        {
+            if (_otherPreviewNotice == notice)
+                _otherPreviewNotice = null;
+        };
+        _otherPreviewNotice = notice;
+        notice.Show();
+    }
+
+    private CornerNoticeWindow? _otherPreviewNotice;
+
     /// <summary>
     /// Shows the "Dilim can't convert .ncm files yet" card with "Request this format", replacing an earlier one.
     /// </summary>
