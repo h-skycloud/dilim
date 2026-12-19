@@ -46,6 +46,10 @@ internal sealed class PageLayout
         return new SKPoint((float)q.X, (float)q.Y);
     }
 
+    /// <summary>A window onto the drawing: (<paramref name="left"/>, <paramref name="top"/>) in WCS at its top left corner.</summary>
+    public static PageLayout ForView(float width, float height, double unitsPerMm, double scale, double left, double top) =>
+        new(width, height, unitsPerMm, scale, -left * scale, top * scale);
+
     /// <summary>The WCS point shown at page position (x, y).</summary>
     public Vec2 FromPage(double x, double y) => new((x - _offsetX) / Scale, -(y - _offsetY) / Scale);
 
@@ -179,8 +183,59 @@ internal static class CadRenderer
             canvas.DrawRect(0, 0, page.Width, page.Height, white);
         }
 
+        DrawItems(canvas, scene.Items, page);
+    }
+
+    /// <summary>Bounds of a primitive in WCS; empty for endless lines.</summary>
+    public static Box2 BoundsOf(ScenePrimitive item)
+    {
+        var box = Box2.Empty;
+        switch (item)
+        {
+            case StrokePrimitive stroke:
+                foreach (var figure in stroke.Figures)
+                    figure.AddTo(ref box);
+                Grow(ref box, stroke.WorldWidth / 2);
+                break;
+            case FillPrimitive fill:
+                foreach (var figure in fill.Figures)
+                    figure.AddTo(ref box);
+                break;
+            case HatchLinesPrimitive hatch:
+                foreach (var figure in hatch.Boundary)
+                    figure.AddTo(ref box);
+                break;
+            case TextPrimitive text:
+                // Generous: a glyph is at most about an em wide and reaches a little above and below its line.
+                var along = text.XAxis * (text.Text.Length * 1.1 + 0.5);
+                foreach (var corner in new[] { text.Origin - text.YAxis * 1.2, text.Origin + text.YAxis * 0.5 })
+                {
+                    box.Add(corner - text.XAxis * 0.3);
+                    box.Add(corner + along);
+                }
+                break;
+            case PointPrimitive point:
+                box.Add(point.Location);
+                break;
+        }
+        return box;
+    }
+
+    private static void Grow(ref Box2 box, double by)
+    {
+        if (box.IsEmpty || by <= 0)
+            return;
+        box.MinX -= by;
+        box.MinY -= by;
+        box.MaxX += by;
+        box.MaxY += by;
+    }
+
+    /// <summary>Draws <paramref name="items"/> in order.</summary>
+    public static void DrawItems(SKCanvas canvas, IEnumerable<ScenePrimitive> items, PageLayout page)
+    {
         using var batch = new StrokeBatch(canvas);
-        foreach (var item in scene.Items)
+        foreach (var item in items)
         {
             switch (item)
             {

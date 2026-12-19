@@ -5,7 +5,7 @@ namespace Dilim.Core.Presets;
 /// <summary>Context-sensitive tools. These transient presets never replace the user's conversion profiles.</summary>
 public static class DilimTools
 {
-    public static readonly string[] Actions = ["share", "float", "copy", "move", "copyPath", "terminal"];
+    public static readonly string[] Actions = ["share", "float", "copy", "move", "copyPath", "terminal", "preview"];
     public static readonly string[] All = ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "normalizeAudio", "muteVideo", "trimVideo", "splitPDF", "organizePDF", "extractArchive", "createPDF", "mergePDF", "cropVideo", "changeVideoSpeed", "joinVideos", "videoSnapshots", "splitVideo", "audioToVideo", "trimAudio", "audioChannels", "createCollage", "redactImage", "redactVideo", "redactAudio", "compareImages"];
 
     public static bool NeedsMediaEngine(string id, IReadOnlyList<FileFormat> formats) =>

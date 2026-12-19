@@ -44,7 +44,7 @@ public sealed class WaveformView : Control
     public override void Render(DrawingContext context)
     {
         var area = Area;
-        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, out var v) && v is IBrush b ? b : fallback;
+        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, ActualThemeVariant, out var v) && v is IBrush b ? b : fallback;
         var accent = Resource("AccentBrush", Brushes.OrangeRed);
         var faint = Resource("AccentFaintBrush", Brushes.MistyRose);
         var panel = Resource("SurfaceAltBrush", Brushes.WhiteSmoke);
@@ -161,7 +161,7 @@ public sealed class BleepLane : Control
 
     public override void Render(DrawingContext context)
     {
-        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, out var v) && v is IBrush b ? b : fallback;
+        IBrush Resource(string key, IBrush fallback) => this.TryFindResource(key, ActualThemeVariant, out var v) && v is IBrush b ? b : fallback;
         context.DrawRectangle(Resource("SurfaceAltBrush", Brushes.WhiteSmoke), null, new RoundedRect(new Rect(Bounds.Size), 12));
         var accent = Resource("AccentBrush", Brushes.OrangeRed);
         var soft = new SolidColorBrush(Color.FromArgb(150, 243, 91, 40));

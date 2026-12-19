@@ -44,6 +44,7 @@ public sealed class TriggerService : IDisposable
         _detector.DragEnded += (x, y) => Post(() => DragEnded?.Invoke(this, new GestureEventArgs(null, x, y)));
         _detector.HoldTriggered += (g, x, y) => Post(() => SelectionGesture?.Invoke(this, new GestureEventArgs(g, x, y)));
         _detector.KeyChordTriggered += (g, x, y) => Post(() => SelectionGesture?.Invoke(this, new GestureEventArgs(g, x, y)));
+        _previewKeys.Triggered += action => Post(() => PreviewKey?.Invoke(this, action));
         _detector.HoldTimerRequested += (token, ms) =>
             _ = Task.Delay(ms).ContinueWith(_ => _detector.HoldElapsed(token), TaskScheduler.Default);
     }
@@ -64,6 +65,14 @@ public sealed class TriggerService : IDisposable
     public event EventHandler? FlipWheelTurned;
 
     public event EventHandler? EscapePressed;
+
+    /// <summary>A key that concerns the preview (see <see cref="PreviewKeyDetector"/>). Whose window has the focus is not checked yet.</summary>
+    public event EventHandler<PreviewKeyAction>? PreviewKey;
+
+    private readonly PreviewKeyDetector _previewKeys = new();
+
+    /// <summary>A preview is open: the arrow keys, Enter, Escape and clicks are reported too.</summary>
+    public bool PreviewOpen { get => _previewKeys.PreviewOpen; set => _previewKeys.PreviewOpen = value; }
 
     private volatile bool _watchFlipKey;
     private volatile bool _watchEscape;
@@ -132,6 +141,7 @@ public sealed class TriggerService : IDisposable
         _detector.Paused = settings.Paused;
         _flipKey = settings.Donut.EffectiveFlipKey(settings.Triggers);
         _flipWheel = settings.Donut.FlipWithWheel;
+        _previewKeys.SpaceEnabled = settings.PreviewWithSpace && !settings.Paused;
         _excluded = new HashSet<string>(settings.ExcludedProcesses.Select(p => p.Trim().Replace(".exe", "", StringComparison.OrdinalIgnoreCase)),
             StringComparer.OrdinalIgnoreCase);
     }
@@ -175,6 +185,7 @@ public sealed class TriggerService : IDisposable
             {
                 var (x, y) = ButtonPoint(e);
                 _detector.MouseUp(Map(e.Data.Button), x, y);
+                _previewKeys.Clicked();
             };
             _hook.MouseDragged += (_, e) => OnMove(e);
             _hook.MouseMoved += (_, e) => OnMove(e);
@@ -189,8 +200,13 @@ public sealed class TriggerService : IDisposable
                 }
                 OnKey(e.Data.KeyCode, down: true);
                 _detector.KeyDown(KeyName(e.Data.KeyCode), Map(e.RawEvent.Mask));
+                _previewKeys.Down(KeyName(e.Data.KeyCode), Map(e.RawEvent.Mask), Environment.TickCount64);
             };
-            _hook.KeyReleased += (_, e) => OnKey(e.Data.KeyCode, down: false);
+            _hook.KeyReleased += (_, e) =>
+            {
+                OnKey(e.Data.KeyCode, down: false);
+                _previewKeys.Up(KeyName(e.Data.KeyCode), Environment.TickCount64);
+            };
             _hook.MouseWheel += (_, e) => OnWheel(e.Data);
             // Own the actual Run thread. SharpHook's RunAsync task completes BEFORE its finally
             // clears the native callback, so awaiting that task alone is not a safe restart barrier.

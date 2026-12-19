@@ -110,4 +110,14 @@ public sealed class RustyFilesTests
         Assert.Null(RustyFiles.Ask("dilim-test-nobody-" + Guid.NewGuid().ToString("N")[..8], TimeSpan.FromMilliseconds(300)));
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
     }
+
+    /// <summary>Dilim leaves Space alone in RustyFiles only while its own preview answers it.</summary>
+    [Theory]
+    [InlineData("directlook_enabled = true", true)]
+    [InlineData("a = 1\ndirectlook_enabled=false\nb = 2", false)]
+    [InlineData("  directlook_enabled  =  false", false)]
+    [InlineData("theme = \"dark\"", true)] // on unless the user turned it off
+    [InlineData("", true)]
+    public void RustyFiles_own_preview_is_read_from_its_settings(string settings, bool expected) =>
+        Assert.Equal(expected, RustyFiles.PreviewsWithSpace(settings));
 }

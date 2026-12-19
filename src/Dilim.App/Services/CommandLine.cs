@@ -5,6 +5,7 @@
 //                                      are due (the installer after an update the user started)
 //   Dilim.exe --settings               open the main window
 //   Dilim.exe --convert a b ...        open the donut for these files (Explorer context menu / Send To)
+//   Dilim.exe --preview a b ...        show these files in the preview window (for other file managers and scripts)
 //   Dilim.exe --convert-list <file>    same, with one path per line in a UTF-8 file (Windows 11 Explorer menu, for
 //                                      selections too long for a command line); the app deletes the file afterwards
 // Used by the installer (src/Dilim.Setup, Installer.LaunchArguments):
@@ -26,6 +27,7 @@ namespace Dilim.App.Services;
 /// <param name="StartWithWindows">Value of <c>--start-with-windows</c>; null when absent.</param>
 /// <param name="ContextMenu">Value of <c>--context-menu</c>; null when absent.</param>
 /// <param name="Language">Value of <c>--language</c>; null when absent.</param>
+/// <param name="PreviewFiles">Files after <c>--preview</c>; null when there are none.</param>
 /// <param name="WhatsNew"><c>--whats-new</c>: due slides show even when starting in the background.</param>
 public sealed record CommandLine(
     bool Background,
@@ -38,7 +40,8 @@ public sealed record CommandLine(
     bool? StartWithWindows = null,
     bool? ContextMenu = null,
     string? Language = null,
-    bool WhatsNew = false)
+    bool WhatsNew = false,
+    IReadOnlyList<string>? PreviewFiles = null)
 {
     /// <summary>File name prefix of list files written by DilimExplorerMenu.dll (LIST_PREFIX there) into %TEMP%.</summary>
     public const string ListFilePrefix = "Dilim-convert-";
@@ -49,7 +52,8 @@ public sealed record CommandLine(
         var settings = false;
         var files = new List<string>();
         string? listFile = null;
-        var collecting = false;
+        List<string>? collecting = null;
+        var previews = new List<string>();
         var expectList = false;
         var quit = false;
         var cleanup = false;
@@ -100,19 +104,23 @@ public sealed record CommandLine(
                     settings = true;
                     break;
                 case "--convert":
-                    collecting = true;
+                    collecting = files;
+                    break;
+                case "--preview":
+                    collecting = previews;
                     break;
                 case "--convert-list":
                     expectList = true;
                     break;
                 default:
                     // Ignore anything unknown that isn't a file (e.g. options of a newer version).
-                    if (collecting && !arg.StartsWith("--", StringComparison.Ordinal) && Exists(arg))
-                        files.Add(Path.GetFullPath(arg));
+                    if (collecting is not null && !arg.StartsWith("--", StringComparison.Ordinal) && Exists(arg))
+                        collecting.Add(Path.GetFullPath(arg));
                     break;
             }
         }
-        return new CommandLine(background, settings, files, listFile, quit, cleanup, engines, startWithWindows, contextMenu, language, whatsNew);
+        return new CommandLine(background, settings, files, listFile, quit, cleanup, engines, startWithWindows, contextMenu, language, whatsNew,
+            previews.Count > 0 ? previews : null);
     }
 
     /// <summary>"--Name=Value" → ("--name", "Value"); "--name" → ("--name", null).</summary>

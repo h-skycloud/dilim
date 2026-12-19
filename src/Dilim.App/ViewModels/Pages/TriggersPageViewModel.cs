@@ -258,6 +258,7 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
         DirectionalSelect = store.Settings.Donut.DirectionalSelect;
         Turbo = store.Settings.Donut.Turbo;
         OpenAtScreenCenter = store.Settings.Donut.OpenAtScreenCenter;
+        PreviewWithSpace = store.Settings.PreviewWithSpace;
         _loading = false;
     }
 
@@ -273,6 +274,7 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
     [ObservableProperty] private bool _directionalSelect;
     [ObservableProperty] private bool _turbo;
     [ObservableProperty] private bool _openAtScreenCenter;
+    [ObservableProperty] private bool _previewWithSpace;
 
     private void Store(Action<DonutSettings> change)
     {
@@ -286,6 +288,7 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
     partial void OnDirectionalSelectChanged(bool value) => Store(d => d.DirectionalSelect = value);
     partial void OnTurboChanged(bool value) => Store(d => d.Turbo = value);
     partial void OnOpenAtScreenCenterChanged(bool value) => Store(d => d.OpenAtScreenCenter = value);
+    partial void OnPreviewWithSpaceChanged(bool value) => Store(_ => _store.Settings.PreviewWithSpace = value);
 
     /// <summary>The key that flips now ("Tab", "F2"), "Press a key…" while recording, or "—" for none.</summary>
     public string KeyText => IsRecording ? _loc["triggers.recording_key"]

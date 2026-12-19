@@ -128,6 +128,11 @@ public sealed class DilimService(ILocalizer loc, WindowService windows, Conversi
             ShowShelf(files);
             return;
         }
+        if (id == "preview")
+        {
+            AppHost.Get<PreviewService>().Show(files);
+            return;
+        }
         if (id == "compress" && files.All(f => Path.GetExtension(f).Equals(".pdf", StringComparison.OrdinalIgnoreCase)))
         {
             var shrink = new Views.Tools.PdfShrinkTool(files, loc);

@@ -10,6 +10,28 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.4.0
+
+<!-- update
+level: optional
+tr: Önizleme: Dosya Gezgini'nde bir dosya seçip Boşluk tuşuna basınca dosya açılmadan gösterilir; PDF, Office, DWG/DXF, 3B modeller (IFC, SKP, FBX, OBJ, STL, DAE, GLB), görsel, video, ses, yazı tipi, arşiv ve kod dosyaları. Ok tuşlarıyla sonraki dosyaya geçer
+tr: Dosya işlemleri çarkında Önizle dilimi; Boşluk tuşu Kısayollar sayfasından kapatılabilir
+en: Preview: select a file in File Explorer and press Space to see it without opening it; PDF, Office, DWG/DXF, 3D models (IFC, SKP, FBX, OBJ, STL, DAE, GLB), pictures, video, sound, fonts, archives and code. The arrow keys go on to the next file
+en: A Preview slice in the file actions pie; the Space key can be turned off on the Shortcuts page
+-->
+
+- **Preview.** Select a file in File Explorer or on the desktop and press Space. Space again or Esc closes the window;
+  hold Space to look only as long as it is held. The window leaves the focus in Explorer, so the arrow keys go on to the
+  next file. The Preview slice in the file actions pie does the same, also in other file managers. Dilim shows PDF, Word,
+  PowerPoint, Excel, EPUB and text documents, DWG and DXF in 2D and 3D, IFC, SketchUp, FBX, OBJ, STL, DAE, PLY, 3MF and
+  GLB models, SVG, pictures with PSD and camera RAW, video and sound, fonts, the contents of archives, and code with its
+  colours. Video and sound need FFmpeg; PPT, ODP, CDR and VSD need LibreOffice or another engine. Of a Rhino .3dm file
+  only its details are shown, and ACIS solids in drawings are left out. The Space key and sound work on Windows only.
+- **Space and other programs.** RustyFiles keeps its own preview on Space while that is on. With QuickLook running, both
+  previews open; Dilim says so once. Turn Dilim's Space key off under Shortcuts › Quick preview.
+- **From the command line.** `Dilim.exe --preview <file>` opens the preview, for other file managers and scripts.
+- **Fixed:** the waveform in the sound tools had a white background in the dark theme.
+
 ## 1.3.1
 
 <!-- update

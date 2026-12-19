@@ -17,6 +17,9 @@ internal sealed record SevenZipEntry(string Path, bool IsFolder, long Size, bool
     /// <summary>Unix mode or attribute string of the entry, used to spot links that carry no target field.</summary>
     public string? Mode { get; init; }
 
+    /// <summary>When the file was last changed, as far as the archive says.</summary>
+    public DateTime? Modified { get; init; }
+
     /// <summary>True for symbolic links, which Dilim never unpacks (they could point anywhere).</summary>
     public bool IsSymbolicLink => !string.IsNullOrEmpty(SymbolicLink)
                                   || Mode is { } mode && mode.Split(' ').Any(part => part.Length == 10 && part[0] == 'l');
@@ -50,6 +53,14 @@ internal sealed class SevenZip(string executable)
         if (result.ExitCode is not (0 or 1))
             throw Failure(archive, result);
         return ParseListing(result.StandardOutput);
+    }
+
+    /// <summary>What can be listed, even when a part of the archive is missing or damaged (the preview).</summary>
+    public async Task<IReadOnlyList<SevenZipEntry>> TryListAsync(string archive, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(["l", "-slt", "-sccUTF-8", "-bsp0", NoPassword, "--", Path.GetFullPath(archive)], cancellationToken);
+        var entries = ParseListing(result.StandardOutput);
+        return result.ExitCode is 0 or 1 || entries.Count > 0 ? entries : throw Failure(archive, result);
     }
 
     /// <summary>
@@ -150,6 +161,7 @@ internal sealed class SevenZip(string executable)
                 Field("Hard Link"))
             {
                 Mode = Field("Mode") ?? Field("Attributes"),
+                Modified = DateTime.TryParse(Field("Modified"), System.Globalization.CultureInfo.InvariantCulture, out var modified) ? modified : null,
             });
             fields = null;
         }

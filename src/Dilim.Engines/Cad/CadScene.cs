@@ -9,7 +9,7 @@ namespace Dilim.Engines.Cad;
 /// <summary>Something to draw, in a resolved colour.</summary>
 internal abstract class ScenePrimitive
 {
-    public SKColor Color { get; init; }
+    public SKColor Color { get; set; }
 }
 
 /// <summary>Stroked figures: lines, arcs, polylines, curves, text-less outlines.</summary>

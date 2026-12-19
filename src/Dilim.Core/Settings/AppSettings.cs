@@ -210,6 +210,15 @@ public sealed class AppSettings
     /// </summary>
     public List<string> ShortcutClashesNoticed { get; set; } = [];
 
+    /// <summary>Space in Explorer or on the desktop opens Dilim's preview of the selected file.</summary>
+    public bool PreviewWithSpace { get; set; } = true;
+
+    /// <summary>Volume of videos and recordings in the preview, 0–100.</summary>
+    public int PreviewVolume { get; set; } = 80;
+
+    /// <summary>"QuickLook answers Space too" was said once.</summary>
+    public bool OtherPreviewNoticed { get; set; }
+
     /// <summary>Process names (without .exe) in which gestures never trigger.</summary>
     public List<string> ExcludedProcesses { get; set; } = [];
 

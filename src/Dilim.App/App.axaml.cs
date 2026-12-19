@@ -144,6 +144,7 @@ public partial class App : Application
                 _selectionPending = false;
             }
         };
+        AppHost.Get<PreviewService>().Start();
         triggers.Start();
         log.LogInformation("Dilim {Version} started", UpdateService.CurrentVersion);
         // Another program may have registered one of Dilim's keyboard shortcuts (Orbit: Ctrl + Alt + Space). Programs
@@ -171,6 +172,7 @@ public partial class App : Application
         AppHost.Get<WatchFolderService>().Start();
         // Originals of files from a browser that a crash kept from being deleted ("Save only the converted file").
         _ = Task.Run(() => Dilim.Core.Web.WebDrop.DeleteStale(Dilim.Core.Web.WebDrop.DefaultWorkRoot, TimeSpan.FromDays(1)));
+        _ = Task.Run(() => Dilim.Core.Web.WebDrop.DeleteStale(Dilim.Engines.Preview.DocumentPages.WorkRoot, TimeSpan.FromDays(1)));
         // Once LibreOffice is installed: prepare its profiles while the user isn't converting yet.
         AppHost.Get<EngineDownloadService>().WarmUpInBackground(TimeSpan.FromSeconds(10));
 
@@ -182,6 +184,7 @@ public partial class App : Application
         desktop.Exit += (_, _) =>
         {
             watchdog.Dispose();
+            AppHost.Get<PreviewService>().Close(); // deletes the pictures it unpacked, ends FFmpeg
             AppHost.Get<MemoryTrimmer>().Dispose();
             AppHost.Get<TriggerService>().Dispose();
             AppHost.Get<TrayService>().Dispose();
@@ -192,7 +195,7 @@ public partial class App : Application
         // window (sign-in, the Explorer menu) they wait until the user opens Dilim, unless the installer asked for them.
         AppHost.Get<WhatsNewService>().CheckAtStartup(
             background: Program.Options.Background && !Program.Options.ShowSettings && !Program.Options.WhatsNew
-                        || Program.Options.ConvertFiles.Count > 0);
+                        || Program.Options.ConvertFiles.Count > 0 || Program.Options.PreviewFiles is not null);
         HandleCommandLine(Program.Options, firstLaunch: true);
         if (OperatingSystem.IsMacOS())
             this.TryGetFeature<IActivatableLifetime>()?.Activated += (_, e) =>
@@ -326,7 +329,7 @@ public partial class App : Application
         // Pairs with "A later launch handed over …": the request reached the UI thread too.
         if (forwarded && Throttle.TryEnter("forwarded-handled", out var held))
             AppHost.Get<ILogger<App>>().LogInformation("Handling a later launch: {Request}{Held}",
-                options.Quit ? "quit" : options.ConvertFiles.Count > 0 ? $"convert {options.ConvertFiles.Count} file(s)" : "show Dilim",
+                options.Quit ? "quit" : options.PreviewFiles is not null ? "preview" : options.ConvertFiles.Count > 0 ? $"convert {options.ConvertFiles.Count} file(s)" : "show Dilim",
                 LogThrottle.HeldText(held));
         if (options.Quit)
         {
@@ -336,6 +339,11 @@ public partial class App : Application
         }
         // The Windows 11 Explorer menu hands over huge selections in a temp file; its paths are in ConvertFiles now.
         options.DeleteListFile();
+        if (options.PreviewFiles is { } previews)
+        {
+            AppHost.Get<PreviewService>().Show(previews);
+            return;
+        }
         if (options.ConvertFiles.Count > 0)
         {
             // Explorer may start one process per selected file: collect them for a moment, then open once.

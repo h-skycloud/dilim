@@ -1,0 +1,300 @@
+// The preview: Space in the file manager, the window's size, and every viewer on a small file of its kind.
+
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
+using Avalonia;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Dilim.App.Services;
+using Dilim.App.Services.Triggers;
+using Dilim.App.Views.Preview;
+using Dilim.Core.Localization;
+using Dilim.Core.Settings;
+
+namespace Dilim.App.Tests;
+
+public class PreviewTests
+{
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "dilim-preview", Guid.NewGuid().ToString("N")[..8]);
+
+    static PreviewTests() { PreviewFactory.Silent = true; ModelPane.NoCard = true; }
+
+    private static string Temp(string name)
+    {
+        Directory.CreateDirectory(Root);
+        return Path.Combine(Root, name);
+    }
+
+    // ───────── Space ─────────
+
+    private static (PreviewKeyDetector Keys, List<PreviewKeyAction> Seen) Detector(bool open = false)
+    {
+        var keys = new PreviewKeyDetector { PreviewOpen = open };
+        var seen = new List<PreviewKeyAction>();
+        keys.Triggered += seen.Add;
+        return (keys, seen);
+    }
+
+    [Fact]
+    public void Space_toggles_once_however_long_the_key_repeats()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("Space", ModifierKeys.None, 10_000);
+        keys.Down("Space", ModifierKeys.None, 10_500);
+        keys.Up("Space", 10_550);
+        Assert.Equal([PreviewKeyAction.Toggle], seen);
+    }
+
+    [Fact]
+    public void Space_held_is_a_peek_that_ends_with_the_key()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("Space", ModifierKeys.None, 10_000);
+        keys.PreviewOpen = true; // the service opened the window
+        keys.Up("Space", 10_000 + PreviewKeyDetector.PeekTime);
+        Assert.Equal([PreviewKeyAction.Toggle, PreviewKeyAction.PeekEnded], seen);
+    }
+
+    [Fact]
+    public void Space_inside_a_typed_name_or_with_a_modifier_is_left_alone()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("N", ModifierKeys.None, 10_000);
+        keys.Down("Space", ModifierKeys.None, 10_300);
+        keys.Up("Space", 10_350);
+        keys.Down("Space", ModifierKeys.Ctrl, 20_000);
+        keys.Up("Space", 20_050);
+        Assert.Empty(seen);
+
+        keys.Down("Space", ModifierKeys.None, 30_000);
+        Assert.Equal([PreviewKeyAction.Toggle], seen);
+    }
+
+    [Fact]
+    public void Other_keys_count_only_while_a_preview_is_open()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("Down", ModifierKeys.None, 1);
+        keys.Down("Escape", ModifierKeys.None, 2);
+        keys.Clicked();
+        Assert.Empty(seen);
+
+        keys.PreviewOpen = true;
+        keys.Down("Down", ModifierKeys.None, 3);
+        keys.Clicked();
+        keys.Down("Enter", ModifierKeys.None, 4);
+        keys.Down("Escape", ModifierKeys.None, 5);
+        Assert.Equal([PreviewKeyAction.SelectionMoved, PreviewKeyAction.SelectionMoved, PreviewKeyAction.FileOpened, PreviewKeyAction.Close], seen);
+    }
+
+    [Fact]
+    public void Space_turned_off_still_closes_an_open_preview()
+    {
+        var (keys, seen) = Detector();
+        keys.SpaceEnabled = false;
+        keys.Down("Space", ModifierKeys.None, 10_000);
+        keys.Up("Space", 10_050);
+        Assert.Empty(seen);
+        keys.PreviewOpen = true;
+        keys.Down("Space", ModifierKeys.None, 20_000);
+        Assert.Equal([PreviewKeyAction.Toggle], seen);
+    }
+
+    // ───────── The window ─────────
+
+    [Fact]
+    public void The_window_keeps_a_pictures_proportions_within_the_screen()
+    {
+        var screen = new Size(1920, 1040);
+        var size = PreviewWindow.SizeFor(new Size(6000, 4000), keepsProportions: true, screen);
+        Assert.True(size.Width <= screen.Width * 0.83 && size.Height <= screen.Height * 0.87, size.ToString());
+        // 20 units of shadow around the card, 50 of header.
+        Assert.Equal(1.5, (size.Width - 20) / (size.Height - 70), 2);
+
+        // A small icon gets a window that still fits the header.
+        size = PreviewWindow.SizeFor(new Size(32, 32), keepsProportions: true, screen);
+        Assert.True(size.Width >= 560 && size.Height >= 260, size.ToString());
+    }
+
+    // ───────── Every viewer ─────────
+
+    /// <summary>Opens a file the way the window does and runs the interface until <paramref name="ready"/>.</summary>
+    internal static PreviewPane Open(string path, int seconds = 60)
+    {
+        TestServices.EnsureInitialized("tr");
+        var watch = Stopwatch.StartNew();
+        var opening = PreviewFactory.OpenAsync(path, 1, AppHost.Get<ILocalizer>(), CancellationToken.None);
+        LongestTurn = 0;
+        while (!opening.IsCompleted && watch.Elapsed.TotalSeconds < seconds)
+        {
+            var before = watch.Elapsed.TotalMilliseconds;
+            Dispatcher.UIThread.RunJobs();
+            LongestTurn = Math.Max(LongestTurn, watch.Elapsed.TotalMilliseconds - before);
+            Thread.Sleep(2);
+        }
+        OpeningTime = watch.Elapsed.TotalMilliseconds;
+        Assert.True(opening.IsCompleted, $"{Path.GetFileName(path)} did not open in {seconds} s");
+        return opening.GetAwaiter().GetResult();
+    }
+
+    /// <summary>The longest the interface was busy at a stretch while the last file opened, in milliseconds.</summary>
+    internal static double LongestTurn { get; private set; }
+
+    internal static double OpeningTime { get; private set; }
+
+    internal static PreviewWindow Show(PreviewPane pane, string path, double milliseconds = 400)
+    {
+        var window = new PreviewWindow(AppHost.Get<ILocalizer>());
+        window.Describe(path, 0, 1);
+        window.Display(pane, 0, 1);
+        var size = PreviewWindow.SizeFor(pane.Wanted, pane.KeepsProportions, new Size(1920, 1040));
+        (window.Width, window.Height) = (size.Width, size.Height);
+        window.Show();
+        Run(milliseconds);
+        return window;
+    }
+
+    internal static void Run(double milliseconds)
+    {
+        var watch = Stopwatch.StartNew();
+        do
+        {
+            // Without a job of its own a turn doesn't look at the timers.
+            Dispatcher.UIThread.Post(() => { }, DispatcherPriority.Background);
+            Dispatcher.UIThread.RunJobs();
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Thread.Sleep(5);
+        }
+        while (watch.Elapsed.TotalMilliseconds < milliseconds);
+    }
+
+    [AvaloniaFact]
+    public void Text_is_shown_with_its_letters_whatever_the_encoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        (string Name, Encoding Encoding)[] kinds = [("a.txt", new UTF8Encoding(false)), ("b.txt", new UTF8Encoding(true)), ("c.txt", new UnicodeEncoding(false, true)), ("d.txt", new UnicodeEncoding(true, true))];
+        foreach (var (name, encoding) in kinds)
+        {
+            File.WriteAllText(Temp(name), "çğış\nikinci", encoding);
+            using var pane = Assert.IsType<TextPane>(Open(Temp(name)));
+            Assert.Equal("çğış\nikinci", pane.Editor.Text);
+            Assert.True(pane.Editor.IsReadOnly);
+        }
+        // One long line of JSON is laid out; a cut never goes through a letter.
+        File.WriteAllText(Temp("e.json"), "{\"a\":[1,2],\"ş\":\"ğ\"}");
+        using var json = Assert.IsType<TextPane>(Open(Temp("e.json")));
+        Assert.True(json.Editor.LineCount > 4);
+        Assert.Contains("\"ş\": \"ğ\"", json.Editor.Text);
+        File.WriteAllText(Temp("f.log"), "x" + new string('ş', 2_200_000));
+        var (text, cut, name8) = TextPane.Read(Temp("f.log"));
+        Assert.Equal((true, "UTF-8"), (cut, name8));
+        Assert.DoesNotContain('\uFFFD', text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a.cs")]
+    [InlineData("a.go")]
+    [InlineData("a.yml")]
+    [InlineData("a.axaml")]
+    [InlineData("a.sql")]
+    public void Every_language_definition_loads(string name)
+    {
+        File.WriteAllText(Temp(name), "# x\n// y\nkey: \"value\"\nfunc main() { return 12 }\n<a b='c'/>");
+        using var pane = Assert.IsType<TextPane>(Open(Temp(name)));
+        Assert.Contains(pane.Editor.TextArea.TextView.LineTransformers, t => t is AvaloniaEdit.Highlighting.HighlightingColorizer);
+        var window = Show(pane, Temp(name), 60); // colours are applied while it is drawn
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_table_scrolls_selects_and_copies()
+    {
+        File.WriteAllText(Temp("t.csv"), "Ad,Sayı\n" + string.Join("\n", Enumerable.Range(1, 5000).Select(i => $"satır {i},{i}")));
+        using var pane = Assert.IsType<SheetPane>(Open(Temp("t.csv")));
+        var window = Show(pane, Temp("t.csv"), 60);
+        Assert.True(pane.HandleKey(Key.End, KeyModifiers.None));
+        Assert.True(pane.HandleKey(Key.A, KeyModifiers.Control));
+        Run(30);
+        var copied = pane.Grid.SelectedText().Split('\n');
+        Assert.Equal((5001, "Ad\tSayı", "satır 5000\t5000"), (copied.Length, copied[0], copied[^1]));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Folders_of_an_archive_open_and_close_with_the_arrows()
+    {
+        using (var zip = ZipFile.Open(Temp("z.zip"), ZipArchiveMode.Create))
+            foreach (var entry in (string[])["a/1.txt", "a/2.txt", "b.txt"])
+                zip.CreateEntry(entry);
+        using var pane = Assert.IsType<ArchivePane>(Open(Temp("z.zip")));
+        Assert.Equal(2, pane.RowCount);
+        pane.HandleKey(Key.Down, KeyModifiers.None);
+        Assert.True(pane.HandleKey(Key.Right, KeyModifiers.None));
+        Assert.Equal(4, pane.RowCount);
+        Assert.True(pane.HandleKey(Key.Left, KeyModifiers.None));
+        Assert.Equal(2, pane.RowCount);
+        Assert.False(pane.HandleKey(Key.Left, KeyModifiers.None));
+    }
+
+    [Fact]
+    public void Files_to_preview_can_come_from_the_command_line()
+    {
+        File.WriteAllText(Temp("a b.txt"), "x");
+        var options = CommandLine.Parse(["--preview", Temp("a b.txt"), Temp("missing.txt")]);
+        Assert.Equal([Temp("a b.txt")], options.PreviewFiles!);
+        Assert.Empty(options.ConvertFiles);
+        Assert.Null(CommandLine.Parse(["--convert", Temp("a b.txt")]).PreviewFiles);
+        Assert.Null(CommandLine.Parse(["--preview"]).PreviewFiles);
+    }
+
+    [AvaloniaFact]
+    public void The_pie_has_a_preview_slice_with_a_name_in_every_language()
+    {
+        Assert.Contains("preview", Dilim.Core.Presets.DilimTools.Actions);
+        TestServices.EnsureInitialized("tr");
+        Assert.Equal("Önizle", AppHost.Get<ILocalizer>()["tool.preview.short"]);
+    }
+
+    /// <summary>
+    /// Not a check but a look: opens each file named in the text file DILIM_PREVIEW_LIST, says how long that took and saves
+    /// a picture of the window to DILIM_PREVIEW_OUT.
+    /// </summary>
+    [AvaloniaFact]
+    public void Previews_of_real_files()
+    {
+        if (Environment.GetEnvironmentVariable("DILIM_PREVIEW_LIST") is not { Length: > 0 } list)
+            return;
+        var output = Environment.GetEnvironmentVariable("DILIM_PREVIEW_OUT") ?? TestServices.ScreenshotDirectory;
+        Directory.CreateDirectory(output);
+        var report = new List<string>();
+        var number = 0;
+        foreach (var path in File.ReadAllLines(list).Where(line => line.Trim().Length > 0))
+        {
+            number++;
+            var name = $"{number:00}-{Path.GetExtension(path).TrimStart('.').ToLowerInvariant()}";
+            try
+            {
+                var pane = Open(path, 120);
+                var window = Show(pane, path, double.Parse(Environment.GetEnvironmentVariable("DILIM_PREVIEW_WAIT") ?? "900"));
+                // Not finished yet (a large drawing): as long as it takes, up to a minute.
+                var settling = Stopwatch.StartNew();
+                if (!pane.Settled.IsCompleted && pane is DrawingPane)
+                    RenderTests.Save(window, Path.Combine(output, name + "-a.png"));
+                while (!pane.Settled.IsCompleted && settling.Elapsed.TotalSeconds < 60)
+                    Run(30);
+                Run(60);
+                RenderTests.Save(window, Path.Combine(output, name + ".png"));
+                report.Add($"{name}\t{OpeningTime:0} ms\t+{settling.ElapsedMilliseconds} ms\tUI {LongestTurn:0} ms\t{new FileInfo(path).Length / 1024} KB\t{pane.GetType().Name}\t{pane.Details}");
+                window.Clear();
+                window.Close();
+            }
+            catch (Exception ex)
+            {
+                report.Add($"{name}\tFAILED\t{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Dilim"))}");
+            }
+            File.WriteAllLines(Path.Combine(output, "report.txt"), report);
+        }
+    }
+}
