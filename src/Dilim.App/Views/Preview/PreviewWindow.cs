@@ -162,8 +162,11 @@ public sealed class PreviewWindow : Window
         Pane = null;
         if (Pinned) TogglePin();
         if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
+        ApplyFrame();
         _placed = false;
     }
+
+    internal Border Card => _card;
 
     /// <summary>
     /// Sizes the window for its viewer: as large as it would like to be, within four fifths of the screen. Around the
@@ -215,8 +218,21 @@ public sealed class PreviewWindow : Window
     public void ToggleFullScreen()
     {
         WindowState = WindowState == WindowState.Normal ? WindowState.Maximized : WindowState.Normal;
-        _card.Margin = new Thickness(WindowState == WindowState.Normal ? Edge : 0);
-        _card.CornerRadius = new CornerRadius(WindowState == WindowState.Normal ? 22 : 0);
+        ApplyFrame();
+    }
+
+    private void ApplyFrame()
+    {
+        var normal = WindowState == WindowState.Normal;
+        _card.Margin = new Thickness(normal ? Edge : 0);
+        _card.CornerRadius = new CornerRadius(normal ? 22 : 0);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && _card is not null)
+            ApplyFrame();
     }
 
     private static Geometry? PreviewIcon(string name) =>

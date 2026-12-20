@@ -37,6 +37,49 @@ internal sealed class DocumentPages : IPageSource
     /// <summary>Where the pictures of open documents are; what a crash left behind goes at the next start.</summary>
     public static string WorkRoot => Path.Combine(Path.GetTempPath(), "dilim-preview");
 
+    private static readonly byte[] OleMagic = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    private static readonly byte[] ZipMagic = [0x50, 0x4B, 0x03, 0x04];
+
+    /// <summary>
+    /// Detects the real format of a file named <c>.doc</c>: older exports and generators often save RTF, HTML, MHTML
+    /// or OOXML (<c>.docx</c>) under the <c>.doc</c> extension.
+    /// </summary>
+    internal static string SniffDocFormat(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 512);
+            var head = new byte[512];
+            var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            var span = head.AsSpan(0, read);
+            if (span.StartsWith(OleMagic))
+                return "doc";
+            if (span.StartsWith(ZipMagic))
+                return "docx";
+            if (span.StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }))
+                span = span[3..];
+            var text = System.Text.Encoding.ASCII.GetString(span);
+            var trimmed = text.TrimStart();
+            if (trimmed.StartsWith(@"{\rtf", StringComparison.OrdinalIgnoreCase))
+                return "rtf";
+            if (trimmed.StartsWith("<!doctype", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<head", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<meta", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<body", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<table", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+                return "html";
+            if (trimmed.StartsWith("MIME-Version:", StringComparison.OrdinalIgnoreCase)
+                || trimmed.StartsWith("Content-Type: multipart/", StringComparison.OrdinalIgnoreCase))
+                return "mhtml";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return "doc";
+    }
+
     /// <summary>Reads a file with Dilim's own document readers. Its pictures live in a folder that goes with the preview.</summary>
     public static async Task<DocumentPages> OpenAsync(string path, string format, CancellationToken ct)
     {
@@ -48,11 +91,12 @@ internal sealed class DocumentPages : IPageSource
             return await Task.Run(async () =>
             {
                 var media = Path.Combine(folder, "media");
-                var document = format switch
+                var actual = format.Equals("doc", StringComparison.OrdinalIgnoreCase) ? SniffDocFormat(path) : format;
+                var document = actual switch
                 {
                     "doc" => WordBinaryReader.Read(path, media),
                     "rtf" => RtfReader.Read(path, media),
-                    _ => await DocumentReaders.ReadAsync(path, format, folder, ct).ConfigureAwait(false),
+                    _ => await DocumentReaders.ReadAsync(path, actual, folder, ct).ConfigureAwait(false),
                 };
                 return Of(document, folder, ct);
             }, ct).ConfigureAwait(false);

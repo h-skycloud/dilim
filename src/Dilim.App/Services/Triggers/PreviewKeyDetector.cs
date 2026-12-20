@@ -38,12 +38,14 @@ public sealed class PreviewKeyDetector
     private long _lastTyped = long.MinValue / 2;
     private long _spaceSince;
     private bool _spaceDown, _spaceToggled;
+    private volatile bool _spaceEnabled = true;
+    private volatile bool _previewOpen;
 
     /// <summary>The setting "Space previews the selected file".</summary>
-    public bool SpaceEnabled { get; set; } = true;
+    public bool SpaceEnabled { get => _spaceEnabled; set => _spaceEnabled = value; }
 
     /// <summary>A preview is open: the other keys count too.</summary>
-    public bool PreviewOpen { get; set; }
+    public bool PreviewOpen { get => _previewOpen; set => _previewOpen = value; }
 
     /// <summary>Raised on the thread that reports the keys.</summary>
     public event Action<PreviewKeyAction>? Triggered;

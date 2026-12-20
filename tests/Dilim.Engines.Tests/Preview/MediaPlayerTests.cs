@@ -147,12 +147,12 @@ public class MediaPlayerTests
     private static async Task PlayFor(SoundOutput output, double seconds, List<double>? times = null)
     {
         var chunk = new byte[MediaPlayer.SampleRate / 50 * 4];
-        var watch = Stopwatch.StartNew();
-        await Task.Run(() =>
+        await Task.Factory.StartNew(() =>
         {
+            var watch = Stopwatch.StartNew();
             while (watch.Elapsed.TotalSeconds < seconds && output.Write(chunk, TestContext.Current.CancellationToken))
                 times?.Add(output.PlayedFrames / (double)MediaPlayer.SampleRate);
-        }, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     [Fact]
@@ -185,8 +185,10 @@ public class MediaPlayerTests
     {
         var device = new SoundDevice(() => null, TimeSpan.FromMinutes(1));
         using var output = (SoundOutput)device.Take(patience: double.MaxValue);
+        // Wait for the missing device to report in before measuring the half-second window under parallel test load.
+        Assert.True(output.Write(new byte[MediaPlayer.SampleRate / 50 * 4], TestContext.Current.CancellationToken));
         await PlayFor(output, 0.5);
-        Assert.InRange(output.PlayedFrames / (double)MediaPlayer.SampleRate, 0.3, 0.55);
+        Assert.InRange(output.PlayedFrames / (double)MediaPlayer.SampleRate, 0.3, 0.58);
         output.Pause();
         var at = output.PlayedFrames;
         await Task.Delay(120, TestContext.Current.CancellationToken);

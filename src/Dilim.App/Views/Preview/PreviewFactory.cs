@@ -36,13 +36,28 @@ internal static class PreviewFactory
             PreviewKind.Video or PreviewKind.Audio => await MediaPane.OpenAsync(path, Sound(), loc, () => AppHost.Get<WindowService>().ShowMain("engines"), ct),
             PreviewKind.Drawing => await DrawingPane.OpenAsync(path, loc, ct),
             PreviewKind.Model => await ModelPane.OpenAsync(path, loc, ct),
-            PreviewKind.Document or PreviewKind.Markdown => await PagePane.OpenDocumentAsync(path, format, loc, ct),
+            PreviewKind.Document or PreviewKind.Markdown => await OpenDocumentAsync(path, format, scaling, loc, ct),
             PreviewKind.Sheet => await SheetPane.OpenAsync(path, format, loc, ct),
             PreviewKind.Archive => await ArchivePane.OpenAsync(path, format, loc, ct),
             PreviewKind.Text => await TextPane.OpenAsync(path, loc, ct),
             PreviewKind.Converted => await ConvertedPane.OpenAsync(path, scaling, loc, ct),
             _ => new InfoPane(path, loc),
         };
+    }
+
+    private static async Task<PreviewPane> OpenDocumentAsync(string path, string format, double scaling, ILocalizer loc, CancellationToken ct)
+    {
+        try
+        {
+            return await PagePane.OpenDocumentAsync(path, format, loc, ct);
+        }
+        catch (Exception ex) when (format is "doc" or "rtf"
+                                   && ex is not (OperationCanceledException or UnauthorizedAccessException
+                                       or FileNotFoundException or DirectoryNotFoundException or OutOfMemoryException)
+                                   && ex.Message != "preview.protected")
+        {
+            return await ConvertedPane.OpenAsync(path, scaling, loc, ct);
+        }
     }
 
     private static readonly SoundDevice Speakers =

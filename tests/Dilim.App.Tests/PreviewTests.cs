@@ -118,9 +118,40 @@ public class PreviewTests
         Assert.True(size.Width >= 560 && size.Height >= 260, size.ToString());
     }
 
+    [AvaloniaFact]
+    public void Closing_or_restoring_from_full_screen_brings_back_the_card_frame()
+    {
+        TestServices.EnsureInitialized("tr");
+        var window = new PreviewWindow(AppHost.Get<ILocalizer>());
+        try
+        {
+            window.Show();
+            window.ToggleFullScreen();
+            Assert.Equal(Avalonia.Controls.WindowState.Maximized, window.WindowState);
+            Assert.Equal(new Thickness(0), window.Card.Margin);
+            Assert.Equal(new CornerRadius(0), window.Card.CornerRadius);
+
+            window.Clear();
+            Assert.Equal(Avalonia.Controls.WindowState.Normal, window.WindowState);
+            Assert.Equal(new Thickness(10), window.Card.Margin);
+            Assert.Equal(new CornerRadius(22), window.Card.CornerRadius);
+
+            // External restore (e.g. Win+Down) restores the card frame too.
+            window.ToggleFullScreen();
+            Assert.Equal(new Thickness(0), window.Card.Margin);
+            window.WindowState = Avalonia.Controls.WindowState.Normal;
+            Assert.Equal(new Thickness(10), window.Card.Margin);
+            Assert.Equal(new CornerRadius(22), window.Card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // ───────── Every viewer ─────────
 
-    /// <summary>Opens a file the way the window does and runs the interface until <paramref name="ready"/>.</summary>
+    /// <summary>Opens a file the way the window does and runs the interface until it is ready.</summary>
     internal static PreviewPane Open(string path, int seconds = 60)
     {
         TestServices.EnsureInitialized("tr");
@@ -255,6 +286,56 @@ public class PreviewTests
         Assert.Contains("preview", Dilim.Core.Presets.DilimTools.Actions);
         TestServices.EnsureInitialized("tr");
         Assert.Equal("Önizle", AppHost.Get<ILocalizer>()["tool.preview.short"]);
+    }
+
+    [AvaloniaFact]
+    public void Office_doc_stl_and_dxf_open_in_their_viewers()
+    {
+        var docPath = Temp("sample.doc");
+        File.WriteAllText(docPath, @"{\rtf1\ansi Merhaba d\'fcnya\par}");
+        using (var docPane = Open(docPath))
+            Assert.IsType<PagePane>(docPane);
+
+        var stlPath = Temp("sample.stl");
+        File.WriteAllText(stlPath, """
+            solid tri
+              facet normal 0 0 1
+                outer loop
+                  vertex 0 0 0
+                  vertex 10 0 0
+                  vertex 0 10 0
+                endloop
+              endfacet
+            endsolid tri
+            """);
+        using (var modelPane = Open(stlPath))
+            Assert.IsType<ModelPane>(modelPane);
+
+        var dxfPath = Temp("sample.dxf");
+        File.WriteAllText(dxfPath, """
+            0
+            SECTION
+            2
+            ENTITIES
+            0
+            LINE
+            8
+            0
+            10
+            0.0
+            20
+            0.0
+            11
+            100.0
+            21
+            50.0
+            0
+            ENDSEC
+            0
+            EOF
+            """);
+        using (var drawingPane = Open(dxfPath))
+            Assert.IsType<DrawingPane>(drawingPane);
     }
 
     /// <summary>

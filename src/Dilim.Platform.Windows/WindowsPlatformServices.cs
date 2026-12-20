@@ -91,9 +91,10 @@ public sealed class WindowsPlatformServices : IPlatformServices
 
     /// <summary>
     /// The selection of the file manager in front. Explorer can briefly report an empty selection just after
-    /// activation: retried without blocking the UI. RustyFiles is asked through its pipe, off the UI thread.
+    /// activation: retried without blocking the UI when <paramref name="retry"/> is true. RustyFiles is always asked
+    /// through its pipe, off the UI thread.
     /// </summary>
-    public async Task<FileManagerSelection> GetFileManagerSelectionAsync()
+    public async Task<FileManagerSelection> GetFileManagerSelectionAsync(bool retry = true)
     {
         var foreground = NativeMethods.GetForegroundWindow();
         if (foreground == 0) return FileManagerSelection.None;
@@ -102,12 +103,13 @@ public sealed class WindowsPlatformServices : IPlatformServices
             var view = await Task.Run(RustyFiles.Read);
             return new FileManagerSelection(Existing(view.Selection), RustyFilesUnreadable: !view.Readable);
         }
-        for (var attempt = 0; attempt < 3; attempt++)
+        var attempts = retry ? 3 : 1;
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             if (NativeMethods.GetForegroundWindow() != foreground) return FileManagerSelection.None;
             var selected = SelectionOf(foreground, SelectionDiagnostics);
             if (selected.Count > 0) return new FileManagerSelection(selected, false);
-            if (attempt < 2) await Task.Delay(100);
+            if (attempt + 1 < attempts) await Task.Delay(100);
         }
         return FileManagerSelection.None;
     }
@@ -122,22 +124,37 @@ public sealed class WindowsPlatformServices : IPlatformServices
     private static IReadOnlyList<string> Existing(IReadOnlyList<string> paths) =>
         [.. paths.Where(path => File.Exists(path) || Directory.Exists(path))];
 
-    /// <summary>The selected files of an Explorer window; with tabs, of its active tab (see <see cref="ExplorerTabs"/>).</summary>
-    internal static IReadOnlyList<string> SelectionOf(nint foreground, Action<string>? trace = null) =>
-        FromExplorer<IReadOnlyList<string>>(foreground, trace, (window, i) =>
+    /// <summary>The selected files of an Explorer window (active tab, see <see cref="ExplorerTabs"/>) or of the desktop.</summary>
+    internal static IReadOnlyList<string> SelectionOf(nint foreground, Action<string>? trace = null)
+    {
+        if (NativeMethods.ClassNameOf(foreground) is "Progman" or "WorkerW")
         {
-            dynamic items = window.Document.SelectedItems();
-            trace?.Invoke($"Explorer entry {i}: {items.Count} selected items");
-            var paths = new List<string>();
-            foreach (dynamic item in items)
+            try
             {
-                string path = item.Path;
-                trace?.Invoke($"Explorer item exists: file {File.Exists(path)}, directory {Directory.Exists(path)}");
-                if (File.Exists(path) || Directory.Exists(path))
-                    paths.Add(path);
+                return ShellInterop.WithDesktopFolderView<IReadOnlyList<string>>(folderView => ReadSelectedItems(folderView, trace, "Desktop")) ?? [];
             }
-            return paths.Count > 0 ? paths : null;
-        }) ?? [];
+            catch (COMException) { return []; }
+            catch (InvalidOperationException) { return []; }
+            catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return []; }
+        }
+        return FromExplorer<IReadOnlyList<string>>(foreground, trace, (window, i) =>
+            ReadSelectedItems(window.Document, trace, $"Explorer entry {i}")) ?? [];
+    }
+
+    private static IReadOnlyList<string>? ReadSelectedItems(dynamic document, Action<string>? trace, string source)
+    {
+        dynamic items = document.SelectedItems();
+        trace?.Invoke($"{source}: {items.Count} selected items");
+        var paths = new List<string>();
+        foreach (dynamic item in items)
+        {
+            string path = item.Path;
+            trace?.Invoke($"{source} item exists: file {File.Exists(path)}, directory {Directory.Exists(path)}");
+            if (File.Exists(path) || Directory.Exists(path))
+                paths.Add(path);
+        }
+        return paths.Count > 0 ? paths : null;
+    }
 
     /// <summary>
     /// The folder open in the foreground file manager window (its active tab), or the Desktop folder when the desktop
@@ -155,6 +172,26 @@ public sealed class WindowsPlatformServices : IPlatformServices
             return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
         if (IsRustyFiles(root))
             return RustyFiles.Read().Folder is { } open && Directory.Exists(open) ? open : null;
+        return FromExplorer<string>(root, null, (window, _) =>
+        {
+            string path = window.Document.Folder.Self.Path;
+            return Directory.Exists(path) ? path : null;
+        });
+    }
+
+    /// <summary>Same as <see cref="FileManagerFolder"/>, reading RustyFiles' pipe off the UI thread.</summary>
+    public async Task<string?> FileManagerFolderAsync()
+    {
+        var foreground = NativeMethods.GetForegroundWindow();
+        if (foreground == 0)
+            return null;
+        var root = NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT);
+        if (root == 0)
+            root = foreground;
+        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW")
+            return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
+        if (IsRustyFiles(root))
+            return (await Task.Run(RustyFiles.Read)).Folder is { } open && Directory.Exists(open) ? open : null;
         return FromExplorer<string>(root, null, (window, _) =>
         {
             string path = window.Document.Folder.Self.Path;
@@ -249,7 +286,7 @@ public sealed class WindowsPlatformServices : IPlatformServices
 
     public IAudioOutput? OpenAudioOutput(int sampleRate) => WaveOutput.Open(sampleRate);
 
-    public string? OtherSpacePreview => PreviewKeys.IsQuickLookRunning() ? "QuickLook" : null;
+    public string? OtherSpacePreview => PreviewKeys.OtherSpacePreviewName();
 
     public bool? IsShortcutTakenElsewhere(Core.Settings.ModifierKeys modifiers, string key) => ShortcutProbe.IsTaken(modifiers, key);
 

@@ -10,6 +10,36 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.4.1
+
+<!-- update
+level: recommended
+tr: Boşlukla önizleme Windows 11 sekmelerinde ve masaüstünde daha güvenilir açılır; gizli imleçler önizlemeyi engellemez
+tr: .doc, .dwg, .dxf ve .stl önizlemeleri güçlendirildi: başka biçimde kaydedilmiş .doc dosyaları algılanır, Türkçe kod sayfaları ve açık çizim/model dosyaları okunur
+tr: Çakışan önizleme uygulamaları (QuickLook, RustyFiles DirectLook, PowerToys Peek) bildirilir ve tam ekrandan çıkınca pencere çerçevesi düzelir
+en: Space preview opens more reliably in Windows 11 Explorer tabs and on the desktop, without hidden carets blocking it
+en: .doc, .dwg, .dxf and .stl preview hardened: detects .doc files saved in other formats, uses the document's ANSI code page, and opens drawings/models held by another program
+en: Reports competing Space previewers (QuickLook, RustyFiles DirectLook, PowerToys Peek) and restores the preview card frame after full screen
+-->
+
+- **Space preview on Windows 11 and desktop.** Space now works reliably in Windows 11 multi-thread Explorer tabs and on
+  the desktop (reading desktop selection via ShellWindows, falling back to `GetGUIThreadInfo(0)` for focus, and ignoring
+  stale hidden/background carets that previously blocked Space). Recognized Explorer file list classes now also include
+  `DUIViewWndClassName`, `ShellTabWindowClass` and `UIItemsView`.
+- **Other Space previewers and RustyFiles.** Detects QuickLook, RustyFiles DirectLook and PowerToys Peek when they are
+  running, and shows the RustyFiles permission notice if Space is pressed while RustyFiles' pipe setting is off.
+  Setting `DILIM_TRACE_GESTURES=1` logs why Space was ignored or returned an empty selection.
+- **Office `.doc` and CAD/3D `.dwg`, `.dxf`, `.stl` preview.** `.doc` files actually saved as `.docx`, RTF, HTML or
+  MHTML are detected by content; binary Word `.doc` files honor the document's ANSI language code page (including
+  Turkish Windows-1254) and fall back to LibreOffice/Pandoc conversion when the built-in reader hits an unsupported
+  variant. `.dwg`, `.dxf` and `.stl` open with shared read/write/delete access so files currently open in CAD or
+  slicers still preview; `.dwg`/`.dxf` drawings with content on extra paper-space layouts fall back to those blocks,
+  and 3D previews immediately fall back to the software render when OpenGL initialization or framebuffer resize fails.
+- **Preview window & stability fixes.** Closing or leaving full screen restores the preview card frame; media controls
+  no longer allocate a new hidden cursor on every tick; OpenGL texture decoding/upload is synchronized; RustyFiles
+  folder and selection lookups run off the UI thread; `WaveOutput` no longer leaks an unused `AutoResetEvent`; and
+  Windows CI now runs `Dilim.Platform.Tests` along with preview, compare, shortcut clash and PDF organizer tests.
+
 ## 1.4.0
 
 <!-- update

@@ -55,6 +55,19 @@ internal sealed partial class CadSceneBuilder
             builder._scene.Space = paper.Layout?.Name ?? paper.Name;
             builder.DrawEntities(paper.Entities, DrawContext.Root);
         }
+        if (builder._scene.Items.Count == 0)
+        {
+            var defaultPaper = TryGetPaperSpace(document);
+            foreach (var record in document.BlockRecords)
+            {
+                if (record == defaultPaper || !record.Name.StartsWith("*Paper_Space", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                builder._scene.Space = record.Layout?.Name ?? record.Name;
+                builder.DrawEntities(record.Entities, DrawContext.Root);
+                if (builder._scene.Items.Count > 0)
+                    break;
+            }
+        }
         return builder._scene;
     }
 

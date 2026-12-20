@@ -205,6 +205,9 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
     /// <summary>It didn't: the message of the driver.</summary>
     public string? Problem { get; private set; }
 
+    /// <summary>Raised when OpenGL initialization or framebuffer creation fails.</summary>
+    public event Action? Failed;
+
     public void Refresh() => RequestNextFrameRendering();
 
     protected override void OnOpenGlInit(GlInterface gl)
@@ -250,6 +253,7 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
         {
             Problem = ex.Message;
             _gl = null;
+            Failed?.Invoke();
         }
     }
 
@@ -263,7 +267,8 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
             if (_gl is null)
                 return;
             if (picture is { } found)
-                _decoded[texture] = found;
+                lock (_decoded)
+                    _decoded[texture] = found;
             RequestNextFrameRendering();
         }
     }
@@ -284,7 +289,15 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
 
     private void UploadTextures(Gl gl)
     {
-        foreach (var (texture, (pixels, width, height)) in _decoded)
+        KeyValuePair<Texture3D, (byte[] Pixels, int Width, int Height)>[] pending;
+        lock (_decoded)
+        {
+            if (_decoded.Count == 0)
+                return;
+            pending = [.. _decoded];
+            _decoded.Clear();
+        }
+        foreach (var (texture, (pixels, width, height)) in pending)
         {
             gl.GenTextures(1, out var id);
             gl.BindTexture(Gl.Texture2D, id);
@@ -298,19 +311,19 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
             gl.TexParameteri(Gl.Texture2D, Gl.WrapT, Gl.Repeat);
             _textures[texture] = id;
         }
-        _decoded.Clear();
     }
 
     protected override void OnOpenGlRender(GlInterface _, int fb)
     {
-        if (_gl is not { } gl)
+        if (_gl is not { } gl || Problem is not null)
             return;
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = new PixelSize(Math.Max(1, (int)(Bounds.Width * scaling)), Math.Max(1, (int)(Bounds.Height * scaling)));
         if (size != _size)
             Resize(gl, size);
-        if (_decoded.Count > 0)
-            UploadTextures(gl);
+        if (Problem is not null)
+            return;
+        UploadTextures(gl);
 
         gl.BindFramebuffer(Gl.Framebuffer, _many);
         gl.Viewport(0, 0, size.Width, size.Height);
@@ -406,6 +419,7 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
         gl.BindRenderbuffer(Gl.Renderbuffer, _manyDepth);
         gl.RenderbufferStorageMultisample(Gl.Renderbuffer, _samples, Gl.DepthComponent24, size.Width, size.Height);
         gl.FramebufferRenderbuffer(Gl.Framebuffer, Gl.DepthAttachment, Gl.Renderbuffer, _manyDepth);
+        var manyOk = gl.CheckFramebufferStatus(Gl.Framebuffer) == Gl.FramebufferComplete;
 
         gl.GenFramebuffers(1, out _one);
         gl.BindFramebuffer(Gl.Framebuffer, _one);
@@ -415,8 +429,13 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
         gl.TexParameteri(Gl.Texture2D, Gl.MinFilter, Gl.Nearest);
         gl.TexParameteri(Gl.Texture2D, Gl.MagFilter, Gl.Nearest);
         gl.FramebufferTexture2D(Gl.Framebuffer, Gl.ColorAttachment0, Gl.Texture2D, _oneColor, 0);
-        if (gl.CheckFramebufferStatus(Gl.Framebuffer) != Gl.FramebufferComplete)
+        var oneOk = gl.CheckFramebufferStatus(Gl.Framebuffer) == Gl.FramebufferComplete;
+        if (!manyOk || !oneOk)
+        {
             Problem = "The graphics card refused the picture.";
+            FreeTargets(gl);
+            Failed?.Invoke();
+        }
     }
 
     private void FreeTargets(Gl gl)
@@ -449,6 +468,8 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
             gl.DeleteTextures(1, ref id);
         }
         _textures.Clear();
+        lock (_decoded)
+            _decoded.Clear();
         gl.DeleteVertexArrays(1, ref _faceArray);
         gl.DeleteVertexArrays(1, ref _lineArray);
         gl.DeleteVertexArrays(1, ref _emptyArray);
@@ -465,8 +486,11 @@ internal sealed class ModelView(GpuModel model) : OpenGlControlBase
         // Everything on the card is gone already; the next start loads the model again.
         _buffers.Clear();
         _textures.Clear();
+        lock (_decoded)
+            _decoded.Clear();
         _size = default;
         _gl = null;
+        Problem = null;
         IsReady = false;
     }
 }

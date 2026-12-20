@@ -17,8 +17,9 @@ jobs:
           ./build/fetch-engines.ps1 -Only ffmpeg,7zip
       - run: dotnet test tests/Dilim.Core.Tests --logger trx
       - run: dotnet test tests/Dilim.Setup.Tests --logger trx
-      - run: dotnet test tests/Dilim.App.Tests --filter "FullyQualifiedName~CatalogTests|FullyQualifiedName~ConversionSettingsTests|FullyQualifiedName~LocalizationTests|FullyQualifiedName~SingleInstanceTests|FullyQualifiedName~UpdateServiceTests|FullyQualifiedName~DilimPieTests|FullyQualifiedName~EnginesPageTests|FullyQualifiedName~EngineUpdateTests" --logger trx
-      - run: dotnet test tests/Dilim.Engines.Tests --filter "FullyQualifiedName~FileConverterParityTests|FullyQualifiedName~VideoTuningTests|FullyQualifiedName~PdfCompressionTests|FullyQualifiedName~DilimToolTests|FullyQualifiedName~EngineInstallerTests|FullyQualifiedName~PortableEngineTests|FullyQualifiedName~AppLocalRuntimeTests" --logger trx
+      - run: dotnet test tests/Dilim.Platform.Tests --logger trx
+      - run: dotnet test tests/Dilim.App.Tests --filter "FullyQualifiedName~CatalogTests|FullyQualifiedName~ConversionSettingsTests|FullyQualifiedName~LocalizationTests|FullyQualifiedName~SingleInstanceTests|FullyQualifiedName~UpdateServiceTests|FullyQualifiedName~DilimPieTests|FullyQualifiedName~EnginesPageTests|FullyQualifiedName~EngineUpdateTests|FullyQualifiedName~PreviewTests|FullyQualifiedName~CompareToolTests|FullyQualifiedName~ShortcutClashTests|FullyQualifiedName~FileManagerScopeTests" --logger trx
+      - run: dotnet test tests/Dilim.Engines.Tests --filter "FullyQualifiedName~FileConverterParityTests|FullyQualifiedName~VideoTuningTests|FullyQualifiedName~PdfCompressionTests|FullyQualifiedName~DilimToolTests|FullyQualifiedName~EngineInstallerTests|FullyQualifiedName~PortableEngineTests|FullyQualifiedName~AppLocalRuntimeTests|FullyQualifiedName~MediaPlayerTests|FullyQualifiedName~PreviewModelTests|FullyQualifiedName~PreviewReaderTests|FullyQualifiedName~PdfOrganizerTests" --logger trx
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v7

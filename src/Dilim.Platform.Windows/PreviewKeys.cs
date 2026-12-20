@@ -10,8 +10,45 @@ namespace Dilim.Platform.Windows;
 [SupportedOSPlatform("windows")]
 public static partial class PreviewKeys
 {
-    /// <summary>The list of files: DirectUIHWND in a folder window, SysListView32 on the desktop and in old dialogs.</summary>
-    private static readonly HashSet<string> ListClasses = new(StringComparer.Ordinal) { "DirectUIHWND", "SysListView32", "SHELLDLL_DefView" };
+    /// <summary>The list of files: DirectUIHWND / UIItemsView in Windows 10/11 folder windows, SysListView32 on the desktop and in old dialogs.</summary>
+    private static readonly HashSet<string> ListClasses = new(StringComparer.Ordinal)
+    {
+        "DirectUIHWND",
+        "SysListView32",
+        "SHELLDLL_DefView",
+        "DUIViewWndClassName",
+        "ShellTabWindowClass",
+        "UIItemsView",
+    };
+
+    private static readonly (string ProcessName, string DisplayName)[] KnownSpacePreviews =
+    [
+        ("QuickLook", "QuickLook"),
+        (RustyFiles.PreviewProcessName, "RustyFiles DirectLook"),
+        ("PowerToys.Peek.UI", "PowerToys Peek"),
+    ];
+
+    internal static bool IsFileListClass(string? className) =>
+        className is not null && ListClasses.Contains(className);
+
+    /// <summary>
+    /// Validates that a reported caret handle actually belongs to a visible window in the active process.
+    /// Windows 11 can leave hidden or destroyed background console handles in <c>GUITHREADINFO.hwndCaret</c>.
+    /// </summary>
+    internal static bool IsActiveCaret(nint caretHwnd, bool caretVisible, uint caretPid, uint activePid) =>
+        caretHwnd != 0 && caretVisible && (activePid == 0 || caretPid == activePid);
+
+    /// <summary>The display name of the first running program known to handle Space previews, or null.</summary>
+    internal static string? OtherSpacePreviewName(IEnumerable<string> runningProcesses)
+    {
+        var names = new HashSet<string>(runningProcesses, StringComparer.OrdinalIgnoreCase);
+        foreach (var (processName, displayName) in KnownSpacePreviews)
+        {
+            if (names.Contains(processName))
+                return displayName;
+        }
+        return null;
+    }
 
     /// <summary>True when Space in the foreground window should open Dilim's preview.</summary>
     public static bool FileListFocused()
@@ -23,21 +60,40 @@ public static partial class PreviewKeys
         if (string.Equals(process, RustyFiles.ProcessName, StringComparison.OrdinalIgnoreCase))
             return !RustyFiles.PreviewsWithSpace();
         // Only Explorer and the desktop: other file managers use Space themselves (Total Commander marks files with it).
-        if (NativeMethods.ClassNameOf(foreground) is not ("CabinetWClass" or "ExploreWClass" or "Progman" or "WorkerW"))
+        var windowClass = NativeMethods.ClassNameOf(foreground);
+        if (windowClass is not ("CabinetWClass" or "ExploreWClass" or "Progman" or "WorkerW"))
             return false;
-        return FocusedClass(foreground) is { } focused && ListClasses.Contains(focused);
+        return IsFileListClass(FocusedClass(foreground));
     }
 
     /// <summary>The class of the control that has the focus in <paramref name="window"/>'s thread; null while text is edited or a menu is open.</summary>
     private static string? FocusedClass(nint window)
     {
         var info = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
-        var thread = NativeMethods.GetWindowThreadProcessId(window, out _);
-        if (!NativeMethods.GetGUIThreadInfo(thread, ref info))
-            return null;
+        var thread = NativeMethods.GetWindowThreadProcessId(window, out var windowPid);
+        var hasInfo = NativeMethods.GetGUIThreadInfo(thread, ref info) && info.hwndFocus != 0;
+        if (!hasInfo)
+        {
+            // Windows 11 multi-thread tabs / WorkerW can place focus on a thread different from the top-level window.
+            info = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
+            if (!NativeMethods.GetGUIThreadInfo(0, ref info) || info.hwndFocus == 0)
+                return null;
+            if (info.hwndFocus != window && NativeMethods.GetAncestor(info.hwndFocus, NativeMethods.GA_ROOT) != window)
+                return null;
+        }
         const uint Busy = NativeMethods.GUI_INMENUMODE | NativeMethods.GUI_POPUPMENUMODE | NativeMethods.GUI_SYSTEMMENUMODE | NativeMethods.GUI_INMOVESIZE;
-        if ((info.flags & Busy) != 0 || info.hwndCaret != 0 || info.hwndFocus == 0)
+        if ((info.flags & Busy) != 0)
             return null;
+        if (info.hwndCaret != 0)
+        {
+            var visible = NativeMethods.IsWindowVisible(info.hwndCaret);
+            NativeMethods.GetWindowThreadProcessId(info.hwndCaret, out var caretPid);
+            var activePid = windowPid;
+            if (info.hwndActive != 0)
+                NativeMethods.GetWindowThreadProcessId(info.hwndActive, out activePid);
+            if (IsActiveCaret(info.hwndCaret, visible, caretPid, activePid))
+                return null;
+        }
         return NativeMethods.ClassNameOf(info.hwndFocus);
     }
 
@@ -59,13 +115,18 @@ public static partial class PreviewKeys
         NativeMethods.SetWindowPos(window, NativeMethods.HWND_NOTOPMOST, 0, 0, 0, 0, Flags);
     }
 
-    /// <summary>Other programs that open their own preview with Space (their process names).</summary>
-    public static bool IsQuickLookRunning()
+    /// <summary>Other programs that open their own preview with Space (QuickLook, RustyFiles DirectLook, PowerToys Peek).</summary>
+    public static string? OtherSpacePreviewName()
     {
-        var found = System.Diagnostics.Process.GetProcessesByName("QuickLook");
-        foreach (var process in found)
-            process.Dispose();
-        return found.Length > 0;
+        foreach (var (processName, displayName) in KnownSpacePreviews)
+        {
+            var found = System.Diagnostics.Process.GetProcessesByName(processName);
+            foreach (var process in found)
+                process.Dispose();
+            if (found.Length > 0)
+                return displayName;
+        }
+        return null;
     }
 
     /// <summary>"directlook_enabled = false" in RustyFiles' settings file.</summary>

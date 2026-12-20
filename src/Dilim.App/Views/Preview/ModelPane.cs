@@ -34,6 +34,11 @@ internal sealed class ModelPane : PreviewPane
         _source = source;
         var dark = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
         _view = new ModelView(model) { IsHitTestVisible = false };
+        _view.Failed += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (!_closed.IsCancellationRequested && !_still)
+                _ = ShowStillAsync();
+        });
         if (dark)
             _view.EdgeColor = new Vector4(0.05f, 0.06f, 0.07f, 0.9f);
         Background = new LinearGradientBrush

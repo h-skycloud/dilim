@@ -24,6 +24,9 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     /// <summary>After a key or click, the file manager needs a moment before it reports the new selection.</summary>
     private static readonly TimeSpan SelectionSettles = TimeSpan.FromMilliseconds(45);
 
+    /// <summary>DILIM_TRACE_GESTURES=1 logs why Space preview was skipped or found no selection.</summary>
+    private static readonly bool Trace = Environment.GetEnvironmentVariable("DILIM_TRACE_GESTURES") == "1";
+
     private PreviewWindow? _window;
     private IReadOnlyList<string> _files = [];
     private int _index;
@@ -51,8 +54,19 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
                         Close();
                     break;
                 case PreviewKeyAction.Toggle when !IsOpen:
-                    if (!store.Settings.Paused && store.Settings.PreviewWithSpace && platform.IsFileListFocused)
-                        await ShowSelectionAsync(open: true);
+                    if (store.Settings.Paused || !store.Settings.PreviewWithSpace)
+                    {
+                        if (Trace)
+                            log.LogInformation("Trace: preview Space ignored (paused: {Paused}, enabled: {Enabled})", store.Settings.Paused, store.Settings.PreviewWithSpace);
+                        break;
+                    }
+                    if (!platform.IsFileListFocused)
+                    {
+                        if (Trace)
+                            log.LogInformation("Trace: preview Space ignored (file list not focused in {Window})", platform.DescribeForegroundWindow());
+                        break;
+                    }
+                    await ShowSelectionAsync(open: true);
                     break;
                 case PreviewKeyAction.PeekEnded or PreviewKeyAction.FileOpened or PreviewKeyAction.Close:
                     if (IsOpen && _fromFileManager && !_window!.IsActive && !_window.Pinned && platform.IsFileManagerInFront)
@@ -98,25 +112,32 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     private async Task ShowSelectionAsync(bool open)
     {
         IReadOnlyList<string> files;
+        var rustyFilesUnreadable = false;
         if (OperatingSystem.IsWindows() && platform is Dilim.Platform.Windows.WindowsPlatformServices windows)
-            files = open ? (await windows.GetFileManagerSelectionAsync()).Files : await ReadSelectionAsync(windows);
+        {
+            var selection = await windows.GetFileManagerSelectionAsync(retry: open);
+            files = selection.Files;
+            rustyFilesUnreadable = selection.RustyFilesUnreadable;
+        }
         else
             files = await Task.Run(platform.GetFileManagerSelection);
-        if (files.Count == 0 || !open && (!IsOpen || files.SequenceEqual(_files)))
+        if (open && files.Count == 0 && rustyFilesUnreadable)
+        {
+            log.LogInformation("Space preview can't read RustyFiles: its \"Let scripts read the open folders\" setting is off");
+            services.GetRequiredService<WindowService>().ShowRustyFilesNotice();
+            return;
+        }
+        if (files.Count == 0)
+        {
+            if (open && Trace)
+                log.LogInformation("Trace: preview Space found no selected files in {Window}", platform.DescribeForegroundWindow());
+            return;
+        }
+        if (!open && (!IsOpen || files.SequenceEqual(_files)))
             return;
         if (open)
             NoticeOtherPreview();
         Show(files, fromFileManager: true);
-    }
-
-    /// <summary>The selection right now, without the retries that opening a menu makes.</summary>
-    private static async Task<IReadOnlyList<string>> ReadSelectionAsync(Dilim.Platform.Windows.WindowsPlatformServices windows)
-    {
-        if (!OperatingSystem.IsWindows())
-            return [];
-        var selection = windows.GetFileManagerSelection();
-        await Task.CompletedTask;
-        return selection;
     }
 
     /// <summary>Opens (or moves) the preview to the first of <paramref name="files"/>.</summary>

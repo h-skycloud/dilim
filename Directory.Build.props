@@ -14,10 +14,10 @@
          parameters of a member is fine (CS1573). -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>Dilim</Product>
-    <Authors>Dilim contributors; Dilim contributors</Authors>
-    <Copyright>Copyright (c) 2026 Dilim contributors and Dilim contributors</Copyright>
+    <Authors>Dilim contributors</Authors>
+    <Copyright>Copyright (c) 2026 Dilim contributors</Copyright>
 
     <!-- Single source of truth for the GitHub repository (used by the updater and the About page). -->
     <DilimRepositoryUrl Condition="'$(DilimRepositoryUrl)' == ''">https://github.com/h-skycloud/dilim</DilimRepositoryUrl>
