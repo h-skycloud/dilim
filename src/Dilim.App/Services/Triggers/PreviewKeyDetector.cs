@@ -35,8 +35,15 @@ public sealed class PreviewKeyDetector
     /// <summary>Held at least this long, Space shows the preview only until it is released.</summary>
     internal const long PeekTime = 650;
 
+    /// <summary>
+    /// OS key-repeat events arrive far faster than this while Space is actually held. A larger gap means a KeyUp was
+    /// missed (e.g. focus moved to an elevated window) and the next Space press must not be dropped as a repeat.
+    /// </summary>
+    internal const long StaleSpaceHold = 1500;
+
     private long _lastTyped = long.MinValue / 2;
     private long _spaceSince;
+    private long _lastSpaceDown = long.MinValue / 2;
     private bool _spaceDown, _spaceToggled;
     private volatile bool _spaceEnabled = true;
     private volatile bool _previewOpen;
@@ -55,9 +62,13 @@ public sealed class PreviewKeyDetector
     {
         if (key == "Space")
         {
-            if (_spaceDown)
+            if (_spaceDown && now - _lastSpaceDown <= StaleSpaceHold)
+            {
+                _lastSpaceDown = now;
                 return; // a held key repeats
+            }
             _spaceDown = true;
+            _lastSpaceDown = now;
             _spaceToggled = false;
             if (modifiers != ModifierKeys.None)
                 return;

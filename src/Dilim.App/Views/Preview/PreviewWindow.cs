@@ -98,6 +98,9 @@ public sealed class PreviewWindow : Window
     /// <summary>The close button, or the system closed the window.</summary>
     public event Action? Dismissed;
 
+    /// <summary>Space closed the active preview window (lets PreviewService ignore the matching global-hook Space).</summary>
+    public event Action? DismissedBySpace;
+
     /// <summary>"Open": the file in its own program.</summary>
     public event Action? OpenAsked;
 
@@ -250,7 +253,12 @@ public sealed class PreviewWindow : Window
         if (e.Key is Key.Escape || e.Key is Key.Space && !typing)
         {
             if (e.Key == Key.Escape && WindowState != WindowState.Normal) ToggleFullScreen();
-            else if (e.Key == Key.Escape || Pane?.HandleKey(e.Key, e.KeyModifiers) != true) Dismissed?.Invoke();
+            else if (e.Key == Key.Escape) Dismissed?.Invoke();
+            else if (Pane?.HandleKey(e.Key, e.KeyModifiers) != true)
+            {
+                if (DismissedBySpace is not null) DismissedBySpace.Invoke();
+                else Dismissed?.Invoke();
+            }
         }
         else if (Pane?.HandleKey(e.Key, e.KeyModifiers) == true) { }
         else if (e.Key == Key.F11) ToggleFullScreen();

@@ -301,8 +301,34 @@ public sealed class TriggerServiceLifecycleTests
         }
     }
 
+    [AvaloniaFact]
+    public void Stuck_hook_modifier_mask_is_overridden_by_live_platform_modifiers()
+    {
+        var provider = new DelayedProvider();
+        provider.AllowExit.Set();
+        var platform = new NullPlatformServicesForHooks { LiveModifiers = ModifierKeys.None };
+        using var service = new TriggerService(platform, NullLogger<TriggerService>.Instance,
+            () => new EventLoopGlobalHook(provider, useBackgroundThreadForEventLoop: true));
+        var actions = new List<PreviewKeyAction>();
+        service.PreviewKey += (_, action) => actions.Add(action);
+        service.Start();
+        Assert.True(SpinWait.SpinUntil(() => provider.Runs == 1, 2000));
+
+        // Simulate a stale libuiohook mask (e.g. Win/Alt stuck after UAC or RustyFiles Win-key interception).
+        provider.PostKey(EventType.KeyPressed, KeyCode.VcSpace, EventMask.LeftMeta | EventMask.LeftAlt);
+        provider.PostKey(EventType.KeyReleased, KeyCode.VcSpace, EventMask.LeftMeta | EventMask.LeftAlt);
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            return actions.Count == 1;
+        }, 2000));
+        Assert.Equal([PreviewKeyAction.Toggle], actions);
+    }
+
     internal sealed class NullPlatformServicesForHooks : IPlatformServices
     {
+        public ModifierKeys? LiveModifiers { get; init; }
+        public ModifierKeys? CurrentModifiers => LiveModifiers;
         public bool PressCarriesPosition { get; init; } = true;
         public bool IsFileManagerAt(int x, int y) => true;
         public string? ProcessNameAt(int x, int y) => "explorer";

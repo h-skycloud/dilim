@@ -14,12 +14,23 @@ one-line summaries in the user's language (a line per change; a language without
 
 <!-- update
 level: recommended
+tr: Boşlukla önizleme artık kesintiye uğramaz: RustyFiles’ta Esc sonrası imleçteki dosya önizlenir, takılı kalan değiştirici/Boşluk tuşları ve Windows’un düşürdüğü klavye kancası otomatik kurtarılır
 tr: Kısayollar › Hızlı önizleme kartı, RustyFiles DirectLook, kapalı RustyFiles betik izni ya da başka bir Boşluk önizleyici devredeyken açıkça uyarır ve pencereye dönünce durumu yeniler
 tr: RustyFiles’ta DirectLook kapatıldıktan sonra arka planda kalan süreç artık yanlış “iki önizleme birden açılıyor” uyarısı vermez
+en: Space preview no longer stops working after closing with Escape or UAC/lock transitions: falls back to RustyFiles’ focused cursor item, reads live Windows modifier state, recovers from missed Space key-up events, and reinstalls the keyboard hook if Windows drops it
 en: Shortcuts › Quick preview now warns when RustyFiles DirectLook, a disabled RustyFiles script-pipe setting, or another Space previewer takes Space, and refreshes when returning to Dilim
 en: Turning off DirectLook in RustyFiles no longer triggers a false “two previews open at once” notice if its process is still running
 -->
 
+- **Reliable Space preview across RustyFiles, Escape, and Windows hook hiccups.**
+  - When closing a preview with `Escape` in RustyFiles clears `selection` while leaving `cursor` on the focused file,
+    Dilim’s Space preview now falls back to RustyFiles’ `cursor` item instead of doing nothing.
+  - On Windows, global shortcut and Space-preview checks now read live modifier state via `GetAsyncKeyState` so stale
+    `libuiohook` modifier bits (after UAC, lock screen, `Alt+Tab`, or RustyFiles’ Win-key hook) never silence Space.
+  - `PreviewKeyDetector` recovers automatically if a `Space` key-up event is missed; closing an active preview window
+    with `Space` no longer races with the global hook to reopen it; minimized preview windows no longer block reopening.
+  - A lightweight Windows hook health watchdog detects when Windows silently evicts the low-level keyboard hook (while
+    respecting elevated/UIPI windows) and automatically reinstalls it.
 - **Quick preview conflict status on Shortcuts.** Under **Shortcuts › Quick preview**, Dilim now tells you directly when
   RustyFiles DirectLook is handling Space, when RustyFiles' *Settings › Advanced › “Let scripts read the open folders”*
   (`state_api`) setting is off, or when another Space previewer (QuickLook, PowerToys Peek) is running. The status

@@ -36,6 +36,23 @@ public sealed class RustyFilesTests
         Assert.True(view.Readable);
         Assert.Equal(@"C:\Plans", view.Folder);
         Assert.Equal([@"C:\Plans\a.dwg", @"C:\Plans\b.pdf"], view.Selection);   // the active pane, not the other one
+        Assert.Equal(@"C:\Plans\b.pdf", view.Cursor);
+    }
+
+    [Fact]
+    public void Cursor_is_kept_when_Escape_clears_selection()
+    {
+        const string json = """
+            {"version":1,"windows":[{"active":true,"active_tab":0,"tabs":[
+              {"path":"C:\\Plans","kind":"folder","selection":[],"cursor":"C:\\Plans\\plan.dwg"}]}]}
+            """;
+        var view = RustyFiles.Parse(json);
+        Assert.True(view.Readable);
+        Assert.Empty(view.Selection);
+        Assert.Equal(@"C:\Plans\plan.dwg", view.Cursor);
+
+        var none = RustyFiles.Parse("""{"version":1,"windows":[{"active":true,"active_tab":0,"tabs":[{"path":"C:\\Plans","kind":"folder","selection":[],"cursor":null}]}]}""");
+        Assert.Null(none.Cursor);
     }
 
     [Fact]

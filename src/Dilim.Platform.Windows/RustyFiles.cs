@@ -16,7 +16,8 @@ namespace Dilim.Platform.Windows;
 /// <param name="Readable">False when RustyFiles doesn't answer: the setting is off, or it is too old to have it.</param>
 /// <param name="Folder">The folder open in the active tab (its active pane), or null for Home, the Recycle Bin, a tag…</param>
 /// <param name="Selection">The selected items of that pane.</param>
-public sealed record RustyFilesView(bool Readable, string? Folder, IReadOnlyList<string> Selection)
+/// <param name="Cursor">The focused (cursor) item of that pane, even when Escape cleared <paramref name="Selection"/>.</param>
+public sealed record RustyFilesView(bool Readable, string? Folder, IReadOnlyList<string> Selection, string? Cursor = null)
 {
     public static readonly RustyFilesView Unreadable = new(false, null, []);
 }
@@ -175,7 +176,10 @@ public static class RustyFiles
                 foreach (var item in selected.EnumerateArray())
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } file)
                         selection.Add(file);
-            return new RustyFilesView(true, folder, selection);
+            var cursor = tab.TryGetProperty("cursor", out var focused) && focused.ValueKind == JsonValueKind.String && focused.GetString() is { Length: > 0 } current
+                ? current
+                : null;
+            return new RustyFilesView(true, folder, selection, cursor);
         }
         catch (JsonException)
         {

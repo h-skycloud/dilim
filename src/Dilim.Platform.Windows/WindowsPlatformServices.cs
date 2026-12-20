@@ -92,16 +92,20 @@ public sealed class WindowsPlatformServices : IPlatformServices
     /// <summary>
     /// The selection of the file manager in front. Explorer can briefly report an empty selection just after
     /// activation: retried without blocking the UI when <paramref name="retry"/> is true. RustyFiles is always asked
-    /// through its pipe, off the UI thread.
+    /// through its pipe, off the UI thread. When <paramref name="includeCursor"/> is true (Space preview), a focused
+    /// RustyFiles cursor item is used if Escape cleared the selection.
     /// </summary>
-    public async Task<FileManagerSelection> GetFileManagerSelectionAsync(bool retry = true)
+    public async Task<FileManagerSelection> GetFileManagerSelectionAsync(bool retry = true, bool includeCursor = false)
     {
         var foreground = NativeMethods.GetForegroundWindow();
         if (foreground == 0) return FileManagerSelection.None;
         if (IsRustyFiles(foreground))
         {
             var view = await Task.Run(RustyFiles.Read);
-            return new FileManagerSelection(Existing(view.Selection), RustyFilesUnreadable: !view.Readable);
+            var files = Existing(view.Selection);
+            if (files.Count == 0 && includeCursor && view.Cursor is { } cursor && (File.Exists(cursor) || Directory.Exists(cursor)))
+                files = [cursor];
+            return new FileManagerSelection(files, RustyFilesUnreadable: !view.Readable);
         }
         var attempts = retry ? 3 : 1;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -285,6 +289,51 @@ public sealed class WindowsPlatformServices : IPlatformServices
     public void RaiseWithoutActivating(nint windowHandle) => PreviewKeys.RaiseWithoutActivating(windowHandle);
 
     public IAudioOutput? OpenAudioOutput(int sampleRate) => WaveOutput.Open(sampleRate);
+
+    public Core.Settings.ModifierKeys? CurrentModifiers => ReadLiveModifiers();
+
+    public long? MillisecondsSinceLastOsInput
+    {
+        get
+        {
+            var info = new NativeMethods.LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<NativeMethods.LASTINPUTINFO>() };
+            if (!NativeMethods.GetLastInputInfo(ref info))
+                return null;
+            return (uint)((uint)Environment.TickCount - info.dwTime);
+        }
+    }
+
+    private static readonly int[] WatchdogKeys =
+    [
+        NativeMethods.VK_SPACE, NativeMethods.VK_RETURN, NativeMethods.VK_ESCAPE, NativeMethods.VK_BACK,
+        NativeMethods.VK_LEFT, NativeMethods.VK_UP, NativeMethods.VK_RIGHT, NativeMethods.VK_DOWN,
+        'A', 'E', 'I', 'N', 'O', 'R', 'S', 'T',
+    ];
+
+    public bool PollAnyStandardKeyPressed()
+    {
+        var pressed = false;
+        foreach (var vk in WatchdogKeys)
+        {
+            var state = NativeMethods.GetAsyncKeyState(vk);
+            if ((state & 0x8001) != 0)
+                pressed = true;
+        }
+        return pressed;
+    }
+
+    public bool IsForegroundElevated => Elevation.IsForegroundWindowElevated();
+
+    private static Core.Settings.ModifierKeys ReadLiveModifiers()
+    {
+        var result = Core.Settings.ModifierKeys.None;
+        if ((NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0) result |= Core.Settings.ModifierKeys.Ctrl;
+        if ((NativeMethods.GetAsyncKeyState(NativeMethods.VK_MENU) & 0x8000) != 0) result |= Core.Settings.ModifierKeys.Alt;
+        if ((NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0) result |= Core.Settings.ModifierKeys.Shift;
+        if (((NativeMethods.GetAsyncKeyState(NativeMethods.VK_LWIN) | NativeMethods.GetAsyncKeyState(NativeMethods.VK_RWIN)) & 0x8000) != 0)
+            result |= Core.Settings.ModifierKeys.Meta;
+        return result;
+    }
 
     public string? OtherSpacePreview => PreviewKeys.OtherSpacePreviewName();
 

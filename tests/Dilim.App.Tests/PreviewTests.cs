@@ -108,6 +108,46 @@ public class PreviewTests
         Assert.Equal([PreviewKeyAction.Toggle], seen);
     }
 
+    [Fact]
+    public void Missed_space_release_does_not_block_later_space_presses()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("Space", ModifierKeys.None, 10_000);
+        // Genuine key repeats arrive quickly and stay ignored.
+        keys.Down("Space", ModifierKeys.None, 10_400);
+        keys.Down("Space", ModifierKeys.None, 10_800);
+        Assert.Equal([PreviewKeyAction.Toggle], seen);
+
+        // No KeyUp arrived, and after a long gap the user presses Space again.
+        keys.Down("Space", ModifierKeys.None, 10_800 + PreviewKeyDetector.StaleSpaceHold + 100);
+        Assert.Equal([PreviewKeyAction.Toggle, PreviewKeyAction.Toggle], seen);
+    }
+
+    [Fact]
+    public void Hook_health_watchdog_reinstalls_after_missed_keys_and_ignores_elevated_windows()
+    {
+        var dog = new HookHealthWatchdog();
+        dog.Reset(10_000);
+
+        // Healthy keyboard hook: no restart.
+        Assert.Null(dog.Evaluate(15_000, hookThreadAlive: true, hookStartedAt: 10_000, lastHookEventAt: 14_000, lastKeyHookEventAt: 14_000,
+            msSinceLastOsInput: 1_000, anyKeyStruck: true, foregroundElevated: false));
+
+        // Elevated foreground window (UIPI): must not trigger a false restart even if keys were struck.
+        Assert.Null(dog.Evaluate(20_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: true));
+        Assert.Null(dog.Evaluate(25_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
+
+        // Two consecutive non-elevated intervals where keys were struck while WH_KEYBOARD_LL stayed silent (mouse still alive).
+        Assert.Null(dog.Evaluate(30_000, true, 10_000, 29_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
+        var reason = dog.Evaluate(35_000, true, 10_000, 34_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false);
+        Assert.NotNull(reason);
+
+        // Cooldown prevents immediate repeat restart.
+        Assert.Null(dog.Evaluate(40_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, true, false));
+        // After cooldown, a dead hook thread restarts immediately.
+        Assert.NotNull(dog.Evaluate(55_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, false, false));
+    }
+
     // ───────── The window ─────────
 
     [Fact]

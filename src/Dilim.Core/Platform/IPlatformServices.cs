@@ -100,6 +100,18 @@ public interface IPlatformServices
     /// <summary>Puts a window above the other normal ones; the window in front keeps the keyboard focus.</summary>
     void RaiseWithoutActivating(nint windowHandle) { }
 
+    /// <summary>Live OS modifier key state when the platform can query it directly (avoids stale hook modifier masks); null to trust the hook mask.</summary>
+    Settings.ModifierKeys? CurrentModifiers => null;
+
+    /// <summary>Milliseconds elapsed since the last OS mouse or keyboard input, when the platform can report it; null otherwise.</summary>
+    long? MillisecondsSinceLastOsInput => null;
+
+    /// <summary>True if any standard (non-modifier) key was pressed since the previous call, when the platform can tell.</summary>
+    bool PollAnyStandardKeyPressed() => false;
+
+    /// <summary>True when the foreground window belongs to a higher-integrity (elevated) process whose input hooks cannot observe.</summary>
+    bool IsForegroundElevated => false;
+
     /// <summary>The name of a running program that opens its own preview with Space too (QuickLook), or null.</summary>
     string? OtherSpacePreview => null;
 

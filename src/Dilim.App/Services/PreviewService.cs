@@ -24,6 +24,9 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     /// <summary>After a key or click, the file manager needs a moment before it reports the new selection.</summary>
     private static readonly TimeSpan SelectionSettles = TimeSpan.FromMilliseconds(45);
 
+    /// <summary>Window after Space closes an active preview during which the matching global-hook Toggle is ignored.</summary>
+    internal const long WindowSpaceCloseCooldown = 250;
+
     /// <summary>DILIM_TRACE_GESTURES=1 logs why Space preview was skipped or found no selection.</summary>
     private static readonly bool Trace = Environment.GetEnvironmentVariable("DILIM_TRACE_GESTURES") == "1";
 
@@ -32,8 +35,9 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     private int _index;
     private CancellationTokenSource? _loading;
     private bool _fromFileManager, _reading, _readAgain;
+    private long _closedByWindowSpaceAt = long.MinValue / 2;
 
-    public bool IsOpen => _window is { IsVisible: true };
+    public bool IsOpen => _window is { IsVisible: true, WindowState: not Avalonia.Controls.WindowState.Minimized };
 
     internal PreviewWindow? Window => _window;
 
@@ -54,6 +58,8 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
                         Close();
                     break;
                 case PreviewKeyAction.Toggle when !IsOpen:
+                    if (Environment.TickCount64 - _closedByWindowSpaceAt < WindowSpaceCloseCooldown)
+                        break;
                     if (store.Settings.Paused || !store.Settings.PreviewWithSpace)
                     {
                         if (Trace)
@@ -123,7 +129,7 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
         var rustyFilesUnreadable = false;
         if (OperatingSystem.IsWindows() && platform is Dilim.Platform.Windows.WindowsPlatformServices windows)
         {
-            var selection = await windows.GetFileManagerSelectionAsync(retry: open);
+            var selection = await windows.GetFileManagerSelectionAsync(retry: open, includeCursor: true);
             files = selection.Files;
             rustyFilesUnreadable = selection.RustyFilesUnreadable;
         }
@@ -225,6 +231,8 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     private void Present(PreviewWindow window)
     {
         Motion.Refresh();
+        if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
+            window.WindowState = Avalonia.Controls.WindowState.Normal;
         window.Show();
         if (_fromFileManager)
             platform.RaiseWithoutActivating(window.TryGetPlatformHandle()?.Handle ?? 0);
@@ -236,6 +244,11 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
     {
         var window = new PreviewWindow(loc);
         window.Dismissed += Close;
+        window.DismissedBySpace += () =>
+        {
+            _closedByWindowSpaceAt = Environment.TickCount64;
+            Close();
+        };
         window.Stepped += Step;
         window.OpenAsked += OpenFile;
         window.SlicesAsked += () =>
