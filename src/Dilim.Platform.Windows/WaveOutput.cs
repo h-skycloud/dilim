@@ -13,7 +13,7 @@ internal sealed unsafe partial class WaveOutput : IAudioOutput
     private const int FrameBytes = 4;
 
     private readonly Lock _gate = new();
-    private readonly AutoResetEvent _done = new(false);
+    private readonly AutoResetEvent _done;
     private readonly Header* _headers;
     private readonly byte* _memory;
     private readonly int _bufferBytes;

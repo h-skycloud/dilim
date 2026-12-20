@@ -298,4 +298,80 @@ public sealed class PreviewReaderTests : IDisposable
         }
         Assert.NotEmpty(Lay(nested, P("son")));
     }
+
+    // ───────── .doc sniffing, code pages, CAD & STL sharing ─────────
+
+    [Fact]
+    public void Doc_files_saved_in_other_formats_are_sniffed_by_content()
+    {
+        var ole = Make("real.doc", [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0]);
+        var rtf = Make("rtf.doc", Encoding.ASCII.GetBytes(@"{\rtf1\ansi Merhaba}"));
+        var docx = Make("zip.doc", [0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0]);
+        var html = Make("html.doc", Encoding.UTF8.GetBytes("  <!DOCTYPE html><html><body>Hi</body></html>"));
+        var mhtml = Make("mhtml.doc", Encoding.ASCII.GetBytes("MIME-Version: 1.0\r\nContent-Type: multipart/related;"));
+        var unknown = Make("unknown.doc", [1, 2, 3, 4]);
+
+        Assert.Equal("doc", DocumentPages.SniffDocFormat(ole));
+        Assert.Equal("rtf", DocumentPages.SniffDocFormat(rtf));
+        Assert.Equal("docx", DocumentPages.SniffDocFormat(docx));
+        Assert.Equal("html", DocumentPages.SniffDocFormat(html));
+        Assert.Equal("mhtml", DocumentPages.SniffDocFormat(mhtml));
+        Assert.Equal("doc", DocumentPages.SniffDocFormat(unknown));
+    }
+
+    [Theory]
+    [InlineData(0x041F, 1254)] // Turkish
+    [InlineData(0x0419, 1251)] // Russian
+    [InlineData(0x0409, 1252)] // English (US)
+    [InlineData(0x0415, 1250)] // Polish
+    [InlineData(0x0408, 1253)] // Greek
+    public void Word_language_ids_map_to_expected_ansi_code_pages(int lid, int expectedCodePage) =>
+        Assert.Equal(expectedCodePage, WordBinaryReader.CodePageForLanguage(lid));
+
+    [Fact]
+    public void Cad_and_stl_files_open_even_while_held_for_writing()
+    {
+        var doc = new ACadSharp.CadDocument();
+        doc.Entities.Add(new ACadSharp.Entities.Line(new CSMath.XYZ(0, 0, 0), new CSMath.XYZ(10, 5, 0)));
+        var dwg = Path.Combine(_folder, "locked.dwg");
+        var dxf = Path.Combine(_folder, "locked.dxf");
+        Dilim.Engines.Cad.CadFile.Write(doc, dwg, "dwg");
+        Dilim.Engines.Cad.CadFile.Write(doc, dxf, "dxf");
+
+        using (var holder = new FileStream(dwg, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            Assert.NotEmpty(Dilim.Engines.Cad.CadFile.Read(dwg, "dwg").Entities);
+            _ = Dilim.Engines.Cad.CadFile.ReadThumbnail(dwg);
+        }
+        using (var holder = new FileStream(dxf, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            Assert.NotEmpty(Dilim.Engines.Cad.CadFile.Read(dxf, "dxf").Entities);
+
+        var stl = Make("locked.stl", Encoding.ASCII.GetBytes("""
+            solid cube
+              facet normal 0 0 1
+                outer loop
+                  vertex 0 0 0
+                  vertex 10 0 0
+                  vertex 0 10 0
+                endloop
+              endfacet
+            endsolid cube
+            """));
+        using (var holder = new FileStream(stl, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            Assert.Equal(1, PreviewModels.Read(stl, Ct).Model.TriangleCount);
+    }
+
+    [Fact]
+    public void Cad_scene_falls_back_to_additional_paper_space_blocks()
+    {
+        var doc = new ACadSharp.CadDocument();
+        var extra = new ACadSharp.Tables.BlockRecord("*Paper_Space0");
+        extra.Entities.Add(new ACadSharp.Entities.Line(new CSMath.XYZ(0, 0, 0), new CSMath.XYZ(20, 0, 0)));
+        doc.BlockRecords.Add(extra);
+
+        var scene = Dilim.Engines.Cad.CadSceneBuilder.Build(doc, Ct);
+
+        Assert.NotEmpty(scene.Items);
+        Assert.Equal("*Paper_Space0", scene.Space);
+    }
 }

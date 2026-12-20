@@ -23,7 +23,7 @@ internal static class ClipboardPictures
     {
         if (!ClipboardPicture.IsAvailable())
             return null;
-        var folder = platform.FileManagerFolder() ?? fallbackFolder;
+        var folder = await platform.FileManagerFolderAsync() ?? fallbackFolder;
         if (await ClipboardPicture.ReadAsync() is not { } picture)
             return null;
         // A bitmap becomes a PNG: smaller, and what people expect a screenshot to be.
@@ -39,6 +39,8 @@ internal static class ClipboardPictures
     {
         var name = loc.Format("clipboard.file_name", time.ToString("yyyy-MM-dd HH.mm.ss", CultureInfo.InvariantCulture));
         foreach (var bad in Path.GetInvalidFileNameChars())
+            name = name.Replace(bad, ' ');
+        foreach (var bad in "<>:\"/\\|?*")
             name = name.Replace(bad, ' ');
         return name.Trim() + extension;
     }

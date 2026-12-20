@@ -20,7 +20,7 @@ internal static class StlFormat
 
     public static Model3D Read(string path, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
         var length = stream.Length;
         Span<byte> header = stackalloc byte[HeaderSize];
         var headerRead = stream.ReadAtLeast(header, HeaderSize, throwOnEndOfStream: false);

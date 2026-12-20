@@ -32,15 +32,17 @@ internal static class CadFile
         {
             if (format == "dwg")
             {
-                RequireDwgSignature(path);
-                return DwgReader.Read(path, new DwgReaderConfiguration { Failsafe = true }, Notify);
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                RequireDwgSignature(stream);
+                stream.Position = 0;
+                return DwgReader.Read(stream, new DwgReaderConfiguration { Failsafe = true }, Notify);
             }
 
             // CreateDefaults adds missing tables (layer 0, standard styles, model space) so that files from simple
             // DXF writers can be rendered and saved as DWG.
             var configuration = new DxfReaderConfiguration { Failsafe = true, CreateDefaults = true };
-            using var stream = OpenDxf(path);
-            using var reader = new DxfReader(stream, Notify) { Configuration = configuration };
+            using var dxfStream = OpenDxf(path);
+            using var reader = new DxfReader(dxfStream, Notify) { Configuration = configuration };
             return reader.Read();
         }
         catch (CadNotSupportedException ex)
@@ -60,7 +62,8 @@ internal static class CadFile
     {
         try
         {
-            using var reader = new DwgReader(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new DwgReader(stream);
             var preview = reader.ReadPreview();
             return preview is { Code: DwgPreview.PreviewType.Png, RawImage.Length: > 0 } ? preview.RawImage : null;
         }
@@ -138,10 +141,9 @@ internal static class CadFile
     }
 
     /// <summary>DWG files start with "AC10xx"; anything else fails early with a clear message.</summary>
-    private static void RequireDwgSignature(string path)
+    private static void RequireDwgSignature(Stream stream)
     {
         Span<byte> head = stackalloc byte[6];
-        using var stream = File.OpenRead(path);
         if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length
             || head[0] != 'A' || head[1] != 'C' || !char.IsAsciiDigit((char)head[2]))
             throw new InvalidDataException("The file is not a DWG drawing (it does not start with an AutoCAD version tag).");
@@ -154,7 +156,7 @@ internal static class CadFile
     /// </summary>
     private static Stream OpenDxf(string path)
     {
-        var stream = File.OpenRead(path);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var head = new byte[(int)Math.Min(stream.Length, 64 * 1024)];
         stream.ReadExactly(head);
         stream.Position = 0;
@@ -168,8 +170,10 @@ internal static class CadFile
             return stream;
 
         using (stream)
+        using (var copy = new MemoryStream())
         {
-            var bytes = File.ReadAllBytes(path);
+            stream.CopyTo(copy);
+            var bytes = copy.ToArray();
             var replacement = Encoding.ASCII.GetBytes("KCS5601");
             var patched = new byte[bytes.Length - 8 + replacement.Length];
             bytes.AsSpan(0, value).CopyTo(patched);

@@ -45,9 +45,9 @@ internal sealed class DrawingPane : PreviewPane
     internal bool ShowsModel => _model?.IsVisible == true;
 
     /// <summary>Ends when the drawing has taken the place of the placeholder.</summary>
-    private Task Loaded { get; set; } = Task.CompletedTask;
+    private Task _loaded = Task.CompletedTask;
 
-    internal override Task Settled => Loaded.IsCompleted && _plan is not null ? _plan.Drawn : Loaded;
+    internal override Task Settled => _loaded.IsCompleted && _plan is not null ? _plan.Drawn : _loaded;
 
     public static async Task<PreviewPane> OpenAsync(string path, ILocalizer loc, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ internal sealed class DrawingPane : PreviewPane
             {
                 ct.ThrowIfCancellationRequested();
                 pane.ShowPlaceholder(thumbnail);
-                pane.Loaded = pane.ShowLaterAsync(reading);
+                pane._loaded = pane.ShowLaterAsync(reading);
                 return pane;
             }
             await pane.ShowAsync(await reading.WaitAsync(ct), ct);

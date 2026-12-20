@@ -40,7 +40,8 @@ internal sealed class MediaPane : PreviewPane
     private readonly CancellationTokenSource _closed = new();
     private readonly Geometry? _playIcon = Icon("Play"), _pauseIcon = Icon("Pause"), _soundIcon = Icon("Volume"), _muteIcon = Icon("Mute");
     private double? _wantedTime;
-    private bool _showing, _seekSettled = true;
+    private bool _showing, _seekSettled = true, _controlsVisible = true;
+    private Cursor? _hiddenCursor;
     private DateTime _lastMove = DateTime.UtcNow;
     private double _loud;
 
@@ -227,8 +228,12 @@ internal sealed class MediaPane : PreviewPane
         if (_picture is not null)
         {
             var visible = !_player.IsPlaying || _controls.IsPointerOver || DateTime.UtcNow - _lastMove < ControlsStay;
-            _controls.Opacity = visible ? 1 : 0;
-            Cursor = visible ? Cursor.Default : new Cursor(StandardCursorType.None);
+            if (_controlsVisible != visible)
+            {
+                _controlsVisible = visible;
+                _controls.Opacity = visible ? 1 : 0;
+                Cursor = visible ? Cursor.Default : (_hiddenCursor ??= new Cursor(StandardCursorType.None));
+            }
         }
         if (_player.Error is { } error && _picture is { HasPicture: false } && Children.Count == 2)
             Children.Add(new TextBlock { Text = error, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(40) });
@@ -339,6 +344,9 @@ internal sealed class MediaPane : PreviewPane
         // Ending the two FFmpeg processes can take a few milliseconds.
         Task.Run(_player.Dispose);
         _picture?.Dispose();
+        Cursor = Cursor.Default;
+        _hiddenCursor?.Dispose();
+        _hiddenCursor = null;
         base.Dispose();
     }
 

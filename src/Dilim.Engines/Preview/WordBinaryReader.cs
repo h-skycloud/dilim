@@ -35,11 +35,26 @@ internal sealed class WordBinaryReader
     /// <summary>Formatting of a stretch of the main stream.</summary>
     private readonly record struct Stretch(int From, int To, int Style, byte[] Sprms);
 
+    /// <summary>Windows ANSI code page matching a Word FIB language ID (<c>lid</c> at offset 0x06).</summary>
+    internal static int CodePageForLanguage(int lid) => (lid & 0x3FF) switch
+    {
+        0x1F => 1254,                                                   // Turkish
+        0x05 or 0x0E or 0x15 or 0x18 or 0x1A or 0x1B or 0x24 => 1250,   // Central European
+        0x02 or 0x19 or 0x22 or 0x23 or 0x2F or 0x3F or 0x40 => 1251,   // Cyrillic
+        0x08 => 1253,                                                   // Greek
+        0x0D => 1255,                                                   // Hebrew
+        0x01 or 0x29 => 1256,                                           // Arabic / Farsi
+        0x25 or 0x26 or 0x27 => 1257,                                   // Baltic
+        0x2A => 1258,                                                   // Vietnamese
+        0x1E => 874,                                                    // Thai
+        _ => 1252,
+    };
+
     private WordBinaryReader(byte[] main, byte[] table, byte[] data, string media)
     {
         (_main, _table, _data, _media) = (main, table, data, media);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        _latin = Encoding.GetEncoding(1252);
+        _latin = Encoding.GetEncoding(CodePageForLanguage(U16(main, 0x06)));
     }
 
     /// <param name="media">Folder for the pictures; made when there is one.</param>
