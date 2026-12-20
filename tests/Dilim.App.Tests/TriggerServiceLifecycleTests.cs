@@ -323,12 +323,22 @@ public sealed class TriggerServiceLifecycleTests
             return actions.Count == 1;
         }, 2000));
         Assert.Equal([PreviewKeyAction.Toggle], actions);
+
+        // Synthetic keystrokes injected by Dilim itself (e.g. reading RustyFiles desktop selection) are ignored.
+        platform.Injecting = true;
+        provider.PostKey(EventType.KeyPressed, KeyCode.VcSpace);
+        provider.PostKey(EventType.KeyReleased, KeyCode.VcSpace);
+        Thread.Sleep(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(actions);
     }
 
     internal sealed class NullPlatformServicesForHooks : IPlatformServices
     {
         public ModifierKeys? LiveModifiers { get; init; }
         public ModifierKeys? CurrentModifiers => LiveModifiers;
+        public bool Injecting { get; set; }
+        public bool IsInjectingInput => Injecting;
         public bool PressCarriesPosition { get; init; } = true;
         public bool IsFileManagerAt(int x, int y) => true;
         public string? ProcessNameAt(int x, int y) => "explorer";

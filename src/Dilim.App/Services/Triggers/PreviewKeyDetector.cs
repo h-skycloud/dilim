@@ -103,7 +103,7 @@ public sealed class PreviewKeyDetector
                 Triggered?.Invoke(PreviewKeyAction.SelectionMoved);
                 break;
             default:
-                if (typed)
+                if (typed && (modifiers & ~ModifierKeys.Shift) == ModifierKeys.None)
                     Triggered?.Invoke(PreviewKeyAction.SelectionMoved);
                 break;
         }

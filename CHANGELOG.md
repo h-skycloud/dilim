@@ -10,25 +10,30 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
-## 1.4.2
+## 1.4.5
 
 <!-- update
 level: recommended
+tr: RustyFiles masaüstü örtüsünde de Boşlukla önizleme ve kısayollar çalışır (mevcut pano korunur)
 tr: Boşlukla önizleme artık kesintiye uğramaz: RustyFiles’ta Esc sonrası imleçteki dosya önizlenir, takılı kalan değiştirici/Boşluk tuşları ve Windows’un düşürdüğü klavye kancası otomatik kurtarılır
-tr: Kısayollar › Hızlı önizleme kartı, RustyFiles DirectLook, kapalı RustyFiles betik izni ya da başka bir Boşluk önizleyici devredeyken açıkça uyarır ve pencereye dönünce durumu yeniler
-tr: RustyFiles’ta DirectLook kapatıldıktan sonra arka planda kalan süreç artık yanlış “iki önizleme birden açılıyor” uyarısı vermez
+tr: Kısayollar › Hızlı önizleme kartı RustyFiles DirectLook, kapalı betik izni ya da başka bir Boşluk önizleyici devredeyken uyarır ve yanlış DirectLook çakışma uyarısı giderildi
+en: Space preview and shortcuts now work on RustyFiles’ desktop cover too, preserving your clipboard
 en: Space preview no longer stops working after closing with Escape or UAC/lock transitions: falls back to RustyFiles’ focused cursor item, reads live Windows modifier state, recovers from missed Space key-up events, and reinstalls the keyboard hook if Windows drops it
-en: Shortcuts › Quick preview now warns when RustyFiles DirectLook, a disabled RustyFiles script-pipe setting, or another Space previewer takes Space, and refreshes when returning to Dilim
-en: Turning off DirectLook in RustyFiles no longer triggers a false “two previews open at once” notice if its process is still running
+en: Shortcuts › Quick preview warns when RustyFiles DirectLook, a disabled RustyFiles script-pipe setting, or another Space previewer takes Space, without false warnings when DirectLook is off
 -->
 
+- **RustyFiles desktop cover support.** When RustyFiles covers the Windows desktop (`shell_desktop_cover`), Dilim now
+  detects the desktop cover window, reads the selected desktop file(s) for both Space preview (including arrow-key
+  navigation) and selection shortcuts while preserving the existing clipboard, and resolves the desktop folder for
+  clipboard-image saves.
 - **Reliable Space preview across RustyFiles, Escape, and Windows hook hiccups.**
   - When closing a preview with `Escape` in RustyFiles clears `selection` while leaving `cursor` on the focused file,
     Dilim’s Space preview now falls back to RustyFiles’ `cursor` item instead of doing nothing.
   - On Windows, global shortcut and Space-preview checks now read live modifier state via `GetAsyncKeyState` so stale
     `libuiohook` modifier bits (after UAC, lock screen, `Alt+Tab`, or RustyFiles’ Win-key hook) never silence Space.
-  - `PreviewKeyDetector` recovers automatically if a `Space` key-up event is missed; closing an active preview window
-    with `Space` no longer races with the global hook to reopen it; minimized preview windows no longer block reopening.
+  - `PreviewKeyDetector` recovers automatically if a `Space` key-up event is missed and ignores `Ctrl` commands such as
+    `Ctrl+C`; closing an active preview window with `Space` no longer races with the global hook to reopen it; minimized
+    preview windows no longer block reopening.
   - A lightweight Windows hook health watchdog detects when Windows silently evicts the low-level keyboard hook (while
     respecting elevated/UIPI windows) and automatically reinstalls it.
 - **Quick preview conflict status on Shortcuts.** Under **Shortcuts › Quick preview**, Dilim now tells you directly when

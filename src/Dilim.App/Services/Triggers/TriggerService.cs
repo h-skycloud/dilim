@@ -207,6 +207,8 @@ public sealed class TriggerService : IDisposable
             _hook.KeyPressed += (_, e) =>
             {
                 NoteHookEvent(isKey: true);
+                if (_platform.IsInjectingInput)
+                    return;
                 if (_platform.CursorPosition is { } cursor)
                 {
                     LastCursor = cursor;
@@ -221,6 +223,8 @@ public sealed class TriggerService : IDisposable
             _hook.KeyReleased += (_, e) =>
             {
                 NoteHookEvent(isKey: true);
+                if (_platform.IsInjectingInput)
+                    return;
                 OnKey(e.Data.KeyCode, down: false);
                 _previewKeys.Up(KeyName(e.Data.KeyCode), Environment.TickCount64);
             };

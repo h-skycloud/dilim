@@ -146,4 +146,30 @@ public sealed class RustyFilesTests
     [InlineData("", false)]
     public void RustyFiles_state_api_is_read_from_its_settings(string settings, bool expected) =>
         Assert.Equal(expected, RustyFiles.StateApiEnabled(settings));
+
+    [Theory]
+    [InlineData("rustyfiles", "", 0x00200080, 1920, 1079, 1920, 1080, true)]                    // desktop cover
+    [InlineData("rustyfiles", "402 - 3. juri - rustyfiles", 0x00200080, 1920, 1080, 1920, 1080, false)] // folder window
+    [InlineData("rustyfiles", "", 0x00200080, 1305, 101, 1920, 1080, false)]                    // dock
+    [InlineData("rustyfiles", "", 0x00200080, 658, 728, 1920, 1080, false)]                     // start menu
+    [InlineData("rustyfiles", "", 0x00000000, 1920, 1080, 1920, 1080, false)]                   // not WS_EX_TOOLWINDOW
+    [InlineData("explorer", "", 0x00200080, 1920, 1080, 1920, 1080, false)]                     // Explorer
+    public void Desktop_cover_window_is_distinguished_from_folders_dock_and_explorer(
+        string? process, string title, int exStyle, int w, int h, int monW, int monH, bool expected) =>
+        Assert.Equal(expected, RustyFilesDesktop.LooksLikeDesktopCover(process, title, exStyle, w, h, monW, monH));
+
+    [Theory]
+    [InlineData(1u, true)]      // CF_TEXT
+    [InlineData(8u, true)]      // CF_DIB
+    [InlineData(13u, true)]     // CF_UNICODETEXT
+    [InlineData(15u, true)]     // CF_HDROP
+    [InlineData(17u, true)]     // CF_DIBV5
+    [InlineData(0xC001u, true)] // registered format (HTML, PNG, RTF…)
+    [InlineData(2u, false)]     // CF_BITMAP (GDI handle)
+    [InlineData(3u, false)]     // CF_METAFILEPICT
+    [InlineData(9u, false)]     // CF_PALETTE
+    [InlineData(14u, false)]    // CF_ENHMETAFILE
+    [InlineData(0x80u, false)]  // CF_OWNERDISPLAY
+    public void Safe_clipboard_formats_exclude_GDI_handles(uint format, bool expected) =>
+        Assert.Equal(expected, RustyFilesDesktop.IsSafeHGlobalFormat(format));
 }

@@ -90,8 +90,9 @@ public class PreviewTests
         keys.PreviewOpen = true;
         keys.Down("Down", ModifierKeys.None, 3);
         keys.Clicked();
-        keys.Down("Enter", ModifierKeys.None, 4);
-        keys.Down("Escape", ModifierKeys.None, 5);
+        keys.Down("C", ModifierKeys.Ctrl, 4); // Ctrl+C is a command, not typing a file name
+        keys.Down("Enter", ModifierKeys.None, 5);
+        keys.Down("Escape", ModifierKeys.None, 6);
         Assert.Equal([PreviewKeyAction.SelectionMoved, PreviewKeyAction.SelectionMoved, PreviewKeyAction.FileOpened, PreviewKeyAction.Close], seen);
     }
 

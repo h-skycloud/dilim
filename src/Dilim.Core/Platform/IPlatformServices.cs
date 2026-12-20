@@ -112,6 +112,9 @@ public interface IPlatformServices
     /// <summary>True when the foreground window belongs to a higher-integrity (elevated) process whose input hooks cannot observe.</summary>
     bool IsForegroundElevated => false;
 
+    /// <summary>True while Dilim itself is sending brief synthetic keystrokes (e.g. reading RustyFiles' desktop selection) that the hook should ignore.</summary>
+    bool IsInjectingInput => false;
+
     /// <summary>The name of a running program that opens its own preview with Space too (QuickLook), or null.</summary>
     string? OtherSpacePreview => null;
 

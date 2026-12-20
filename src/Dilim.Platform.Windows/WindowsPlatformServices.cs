@@ -75,6 +75,16 @@ public sealed class WindowsPlatformServices : IPlatformServices
     public string DownloadsFolder => KnownFolders.Downloads
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+    private int _injectingInput;
+
+    public bool IsInjectingInput => Volatile.Read(ref _injectingInput) > 0;
+
+    private void SetInjectingInput(bool on)
+    {
+        if (on) Interlocked.Increment(ref _injectingInput);
+        else Interlocked.Decrement(ref _injectingInput);
+    }
+
     /// <summary>
     /// Reads the selection of the foreground Explorer window through the Shell automation object.
     /// Must be called on an STA thread (the Avalonia UI thread is STA).
@@ -84,6 +94,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
         var foreground = NativeMethods.GetForegroundWindow();
         if (foreground == 0)
             return [];
+        if (RustyFilesDesktop.IsDesktopWindow(foreground))
+            return RustyFilesDesktop.ReadSelection(foreground, SetInjectingInput);
         return IsRustyFiles(foreground) ? Existing(RustyFiles.Read().Selection) : SelectionOf(foreground, SelectionDiagnostics);
     }
 
@@ -99,6 +111,11 @@ public sealed class WindowsPlatformServices : IPlatformServices
     {
         var foreground = NativeMethods.GetForegroundWindow();
         if (foreground == 0) return FileManagerSelection.None;
+        if (RustyFilesDesktop.IsDesktopWindow(foreground))
+        {
+            var desktopFiles = await Task.Run(() => RustyFilesDesktop.ReadSelection(foreground, SetInjectingInput));
+            return new FileManagerSelection(desktopFiles, RustyFilesUnreadable: false);
+        }
         if (IsRustyFiles(foreground))
         {
             var view = await Task.Run(RustyFiles.Read);
@@ -172,7 +189,7 @@ public sealed class WindowsPlatformServices : IPlatformServices
         var root = NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT);
         if (root == 0)
             root = foreground;
-        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW")
+        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW" || RustyFilesDesktop.IsDesktopWindow(root))
             return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
         if (IsRustyFiles(root))
             return RustyFiles.Read().Folder is { } open && Directory.Exists(open) ? open : null;
@@ -192,7 +209,7 @@ public sealed class WindowsPlatformServices : IPlatformServices
         var root = NativeMethods.GetAncestor(foreground, NativeMethods.GA_ROOT);
         if (root == 0)
             root = foreground;
-        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW")
+        if (NativeMethods.ClassNameOf(root) is "Progman" or "WorkerW" || RustyFilesDesktop.IsDesktopWindow(root))
             return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) is { Length: > 0 } desktop && Directory.Exists(desktop) ? desktop : null;
         if (IsRustyFiles(root))
             return (await Task.Run(RustyFiles.Read)).Folder is { } open && Directory.Exists(open) ? open : null;
