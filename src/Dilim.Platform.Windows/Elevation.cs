@@ -153,5 +153,30 @@ public static class Elevation
         }
     }
 
+    /// <summary>True when the foreground window is owned by a process running with a higher integrity level than Dilim (e.g. elevated/UAC).</summary>
+    [SupportedOSPlatform("windows")]
+    public static bool IsForegroundWindowElevated()
+    {
+        var foreground = NativeMethods.GetForegroundWindow();
+        if (foreground == 0)
+            return false;
+        NativeMethods.GetWindowThreadProcessId(foreground, out var pid);
+        if (pid == 0 || pid == (uint)Environment.ProcessId)
+            return false;
+        var process = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process == 0)
+            return Marshal.GetLastWin32Error() == ErrorAccessDenied;
+        try
+        {
+            var level = LevelOfProcess(process, out var elevated);
+            return elevated || level >= IntegrityLevel.High;
+        }
+        finally
+        {
+            NativeMethods.CloseHandle(process);
+        }
+    }
+
+    private const int ErrorAccessDenied = 5;
     private const int SW_SHOWNORMAL = 1;
 }

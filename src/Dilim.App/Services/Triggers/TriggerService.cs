@@ -150,6 +150,12 @@ public sealed class TriggerService : IDisposable
     public bool NeedsPermission { get; private set; }
 
     private Timer? _permissionWatch;
+    private Timer? _hookWatchdog;
+    private readonly HookHealthWatchdog _health = new();
+    private long _hookStartedAt;
+    private long _lastHookEventAt;
+    private long _lastKeyHookEventAt;
+    private int _restarting;
 
     public void Start()
     {
@@ -172,42 +178,57 @@ public sealed class TriggerService : IDisposable
         {
             // Background threads: a hook that fails to stop can never keep Dilim running after it quits.
             _hook = _createHook();
+            var startedAt = Environment.TickCount64;
+            Volatile.Write(ref _hookStartedAt, startedAt);
+            Volatile.Write(ref _lastHookEventAt, startedAt);
+            Volatile.Write(ref _lastKeyHookEventAt, startedAt);
             _hook.HookEnabled += (_, _) => { _log.LogInformation("Global input hook started"); NotifyStatus(); };
             _hook.HookDisabled += (_, _) => { _log.LogInformation("Global input hook stopped"); NotifyStatus(); };
             _hook.MousePressed += (_, e) =>
             {
+                NoteHookEvent(isKey: false);
+                var modifiers = LiveModifiers(e.RawEvent.Mask);
                 if (Trace)
-                    _log.LogInformation("Trace: press {Button} at {X},{Y}, mask {Mask} = {Modifiers}", e.Data.Button, e.Data.X, e.Data.Y, e.RawEvent.Mask, Map(e.RawEvent.Mask));
+                    _log.LogInformation("Trace: press {Button} at {X},{Y}, mask {Mask} = {Modifiers}", e.Data.Button, e.Data.X, e.Data.Y, e.RawEvent.Mask, modifiers);
                 var (x, y) = ButtonPoint(e);
-                _detector.MouseDown(Map(e.Data.Button), x, y, Map(e.RawEvent.Mask));
+                _detector.MouseDown(Map(e.Data.Button), x, y, modifiers);
             };
             _hook.MouseReleased += (_, e) =>
             {
+                NoteHookEvent(isKey: false);
                 var (x, y) = ButtonPoint(e);
                 _detector.MouseUp(Map(e.Data.Button), x, y);
                 _previewKeys.Clicked();
             };
-            _hook.MouseDragged += (_, e) => OnMove(e);
-            _hook.MouseMoved += (_, e) => OnMove(e);
-            _hook.MouseDraggedRelative += (_, e) => OnRelativeMove(e);
-            _hook.MouseMovedRelative += (_, e) => OnRelativeMove(e);
+            _hook.MouseDragged += (_, e) => { NoteHookEvent(isKey: false); OnMove(e); };
+            _hook.MouseMoved += (_, e) => { NoteHookEvent(isKey: false); OnMove(e); };
+            _hook.MouseDraggedRelative += (_, e) => { NoteHookEvent(isKey: false); OnRelativeMove(e); };
+            _hook.MouseMovedRelative += (_, e) => { NoteHookEvent(isKey: false); OnRelativeMove(e); };
             _hook.KeyPressed += (_, e) =>
             {
+                NoteHookEvent(isKey: true);
+                if (_platform.IsInjectingInput)
+                    return;
                 if (_platform.CursorPosition is { } cursor)
                 {
                     LastCursor = cursor;
                     _detector.SetCursor(cursor.X, cursor.Y);
                 }
+                var modifiers = LiveModifiers(e.RawEvent.Mask);
+                var key = KeyName(e.Data.KeyCode);
                 OnKey(e.Data.KeyCode, down: true);
-                _detector.KeyDown(KeyName(e.Data.KeyCode), Map(e.RawEvent.Mask));
-                _previewKeys.Down(KeyName(e.Data.KeyCode), Map(e.RawEvent.Mask), Environment.TickCount64);
+                _detector.KeyDown(key, modifiers);
+                _previewKeys.Down(key, modifiers, Environment.TickCount64);
             };
             _hook.KeyReleased += (_, e) =>
             {
+                NoteHookEvent(isKey: true);
+                if (_platform.IsInjectingInput)
+                    return;
                 OnKey(e.Data.KeyCode, down: false);
                 _previewKeys.Up(KeyName(e.Data.KeyCode), Environment.TickCount64);
             };
-            _hook.MouseWheel += (_, e) => OnWheel(e.Data);
+            _hook.MouseWheel += (_, e) => { NoteHookEvent(isKey: false); OnWheel(e.Data); };
             // Own the actual Run thread. SharpHook's RunAsync task completes BEFORE its finally
             // clears the native callback, so awaiting that task alone is not a safe restart barrier.
             var hook = _hook;
@@ -228,6 +249,7 @@ public sealed class TriggerService : IDisposable
             })
             { IsBackground = true, Name = "Dilim global input" };
             _hookThread.Start();
+            StartHookWatchdog();
         }
         catch (Exception ex)
         {
@@ -238,6 +260,61 @@ public sealed class TriggerService : IDisposable
             _hookThread = null;
             NotifyStatus();
         }
+    }
+
+    private void NoteHookEvent(bool isKey)
+    {
+        var now = Environment.TickCount64;
+        Volatile.Write(ref _lastHookEventAt, now);
+        if (isKey)
+            Volatile.Write(ref _lastKeyHookEventAt, now);
+    }
+
+    private ModifierKeys LiveModifiers(EventMask mask) => _platform.CurrentModifiers ?? Map(mask);
+
+    private void StartHookWatchdog()
+    {
+        if (_platform.MillisecondsSinceLastOsInput is null)
+            return;
+        // Clear any pre-existing key-press bits before the first interval.
+        _platform.PollAnyStandardKeyPressed();
+        _health.Reset(Environment.TickCount64);
+        _hookWatchdog?.Dispose();
+        _hookWatchdog = new Timer(_ => CheckHookHealth(), null, HookHealthWatchdog.CheckIntervalMs, HookHealthWatchdog.CheckIntervalMs);
+    }
+
+    private void CheckHookHealth()
+    {
+        if (_hook is null || Volatile.Read(ref _restarting) != 0)
+            return;
+        var now = Environment.TickCount64;
+        var threadAlive = _hookThread is { IsAlive: true };
+        var reason = _health.Evaluate(
+            now,
+            threadAlive,
+            Volatile.Read(ref _hookStartedAt),
+            Volatile.Read(ref _lastHookEventAt),
+            Volatile.Read(ref _lastKeyHookEventAt),
+            _platform.MillisecondsSinceLastOsInput,
+            _platform.PollAnyStandardKeyPressed(),
+            _platform.IsForegroundElevated);
+        if (reason is null || Interlocked.CompareExchange(ref _restarting, 1, 0) != 0)
+            return;
+        _log.LogWarning("Global input hook stopped seeing events ({Reason}); reinstalling it", reason);
+        Post(() =>
+        {
+            try
+            {
+                if (_hook is null)
+                    return;
+                Dispose();
+                Start();
+            }
+            finally
+            {
+                Volatile.Write(ref _restarting, 0);
+            }
+        });
     }
 
     private void ReportFailure(Exception exception, string message)
@@ -267,16 +344,17 @@ public sealed class TriggerService : IDisposable
     {
         (_estX, _estY) = (e.Data.X, e.Data.Y);
         LastCursor = (e.Data.X, e.Data.Y);
-        _detector.MouseMove(e.Data.X, e.Data.Y, Map(e.RawEvent.Mask), HeldButton(e.RawEvent.Mask));
+        _detector.MouseMove(e.Data.X, e.Data.Y, LiveModifiers(e.RawEvent.Mask), HeldButton(e.RawEvent.Mask));
     }
 
     private void OnRelativeMove(MouseHookEventArgs e)
     {
         _estX += e.Data.X;
         _estY += e.Data.Y;
+        var modifiers = LiveModifiers(e.RawEvent.Mask);
         if (Trace && HeldButton(e.RawEvent.Mask) != TriggerMouseButton.None)
-            _log.LogInformation("Trace: relative move {Dx},{Dy} -> {X},{Y}, mask {Mask}", e.Data.X, e.Data.Y, _estX, _estY, e.RawEvent.Mask);
-        _detector.MouseMove(_estX, _estY, Map(e.RawEvent.Mask), HeldButton(e.RawEvent.Mask));
+            _log.LogInformation("Trace: relative move {Dx},{Dy} -> {X},{Y}, mask {Mask} = {Modifiers}", e.Data.X, e.Data.Y, _estX, _estY, e.RawEvent.Mask, modifiers);
+        _detector.MouseMove(_estX, _estY, modifiers, HeldButton(e.RawEvent.Mask));
     }
 
     private bool InScope(TriggerGesture gesture, int x, int y)
@@ -353,6 +431,8 @@ public sealed class TriggerService : IDisposable
     {
         _permissionWatch?.Dispose();
         _permissionWatch = null;
+        _hookWatchdog?.Dispose();
+        _hookWatchdog = null;
         try
         {
             _hook?.Dispose();
@@ -389,4 +469,108 @@ public sealed class GestureEventArgs(TriggerGesture? gesture, int x, int y) : Ev
     public TriggerGesture? Gesture { get; } = gesture;
     public int X { get; } = x;
     public int Y { get; } = y;
+}
+
+/// <summary>
+/// Detects when Windows silently evicts a low-level input hook (after UAC, sleep/resume, or a stalled hook chain)
+/// while the user is actively typing or using the mouse in non-elevated windows.
+/// </summary>
+internal sealed class HookHealthWatchdog
+{
+    internal const long CheckIntervalMs = 5_000;
+    internal const long SleepGapMs = 25_000;
+    internal const long InputSilenceMs = 2_500;
+    internal const long RestartCooldownMs = 15_000;
+    internal const long RestartWindowMs = 5 * 60_000;
+    internal const int MaxRestartsInWindow = 6;
+
+    private long _lastCheckAt;
+    private long _lastRestartAt = long.MinValue / 2;
+    private long _windowStartAt;
+    private int _restartsInWindow;
+    private int _missedKeyChecks;
+    private int _missedInputChecks;
+    private bool _lastCheckWasElevated;
+
+    public void Reset(long now)
+    {
+        _lastCheckAt = now;
+        _missedKeyChecks = 0;
+        _missedInputChecks = 0;
+        _lastCheckWasElevated = false;
+    }
+
+    /// <summary>Returns a short reason to reinstall the hook, or null when the hook looks healthy.</summary>
+    public string? Evaluate(long now, bool hookThreadAlive, long hookStartedAt, long lastHookEventAt, long lastKeyHookEventAt,
+        long? msSinceLastOsInput, bool anyKeyStruck, bool foregroundElevated)
+    {
+        var prevCheck = _lastCheckAt;
+        var prevElevated = _lastCheckWasElevated;
+        _lastCheckAt = now;
+        _lastCheckWasElevated = foregroundElevated;
+
+        if (!CanRestart(now))
+            return null;
+
+        if (!hookThreadAlive)
+            return RecordRestart(now, "the hook thread ended");
+
+        var wokeFromSleep = prevCheck > 0 && now - prevCheck > SleepGapMs;
+        if (foregroundElevated || prevElevated)
+        {
+            // UIPI intentionally hides input in elevated windows from medium-integrity hooks.
+            _missedKeyChecks = 0;
+            _missedInputChecks = 0;
+            return null;
+        }
+
+        var baseline = Math.Max(hookStartedAt, lastHookEventAt);
+        var keyBaseline = Math.Max(hookStartedAt, lastKeyHookEventAt);
+
+        if (wokeFromSleep && msSinceLastOsInput is <= 10_000 && now - msSinceLastOsInput.Value - baseline > InputSilenceMs)
+            return RecordRestart(now, "the process resumed from sleep and missed input");
+
+        if (msSinceLastOsInput is { } age && age < CheckIntervalMs && now - age - baseline > InputSilenceMs)
+        {
+            if (++_missedInputChecks >= 2)
+                return RecordRestart(now, "OS input arrived without any hook event");
+        }
+        else
+        {
+            _missedInputChecks = 0;
+        }
+
+        if (anyKeyStruck && prevCheck > 0 && keyBaseline <= prevCheck)
+        {
+            if (++_missedKeyChecks >= 2)
+                return RecordRestart(now, "keys were pressed without the keyboard hook firing");
+        }
+        else
+        {
+            _missedKeyChecks = 0;
+        }
+
+        return null;
+    }
+
+    private bool CanRestart(long now)
+    {
+        if (now - _lastRestartAt < RestartCooldownMs)
+            return false;
+        if (now - _windowStartAt > RestartWindowMs)
+        {
+            _windowStartAt = now;
+            _restartsInWindow = 0;
+        }
+        return _restartsInWindow < MaxRestartsInWindow;
+    }
+
+    private string RecordRestart(long now, string reason)
+    {
+        _lastRestartAt = now;
+        _restartsInWindow++;
+        _missedKeyChecks = 0;
+        _missedInputChecks = 0;
+        return reason;
+    }
 }

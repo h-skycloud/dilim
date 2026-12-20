@@ -4,13 +4,19 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Dilim.App.Services;
 using Dilim.App.Services.Triggers;
+using Dilim.App.ViewModels.Pages;
+using Dilim.App.Views.Pages;
 using Dilim.App.Views.Preview;
 using Dilim.Core.Localization;
+using Dilim.Core.Platform;
 using Dilim.Core.Settings;
 
 namespace Dilim.App.Tests;
@@ -84,8 +90,9 @@ public class PreviewTests
         keys.PreviewOpen = true;
         keys.Down("Down", ModifierKeys.None, 3);
         keys.Clicked();
-        keys.Down("Enter", ModifierKeys.None, 4);
-        keys.Down("Escape", ModifierKeys.None, 5);
+        keys.Down("C", ModifierKeys.Ctrl, 4); // Ctrl+C is a command, not typing a file name
+        keys.Down("Enter", ModifierKeys.None, 5);
+        keys.Down("Escape", ModifierKeys.None, 6);
         Assert.Equal([PreviewKeyAction.SelectionMoved, PreviewKeyAction.SelectionMoved, PreviewKeyAction.FileOpened, PreviewKeyAction.Close], seen);
     }
 
@@ -100,6 +107,46 @@ public class PreviewTests
         keys.PreviewOpen = true;
         keys.Down("Space", ModifierKeys.None, 20_000);
         Assert.Equal([PreviewKeyAction.Toggle], seen);
+    }
+
+    [Fact]
+    public void Missed_space_release_does_not_block_later_space_presses()
+    {
+        var (keys, seen) = Detector();
+        keys.Down("Space", ModifierKeys.None, 10_000);
+        // Genuine key repeats arrive quickly and stay ignored.
+        keys.Down("Space", ModifierKeys.None, 10_400);
+        keys.Down("Space", ModifierKeys.None, 10_800);
+        Assert.Equal([PreviewKeyAction.Toggle], seen);
+
+        // No KeyUp arrived, and after a long gap the user presses Space again.
+        keys.Down("Space", ModifierKeys.None, 10_800 + PreviewKeyDetector.StaleSpaceHold + 100);
+        Assert.Equal([PreviewKeyAction.Toggle, PreviewKeyAction.Toggle], seen);
+    }
+
+    [Fact]
+    public void Hook_health_watchdog_reinstalls_after_missed_keys_and_ignores_elevated_windows()
+    {
+        var dog = new HookHealthWatchdog();
+        dog.Reset(10_000);
+
+        // Healthy keyboard hook: no restart.
+        Assert.Null(dog.Evaluate(15_000, hookThreadAlive: true, hookStartedAt: 10_000, lastHookEventAt: 14_000, lastKeyHookEventAt: 14_000,
+            msSinceLastOsInput: 1_000, anyKeyStruck: true, foregroundElevated: false));
+
+        // Elevated foreground window (UIPI): must not trigger a false restart even if keys were struck.
+        Assert.Null(dog.Evaluate(20_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: true));
+        Assert.Null(dog.Evaluate(25_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
+
+        // Two consecutive non-elevated intervals where keys were struck while WH_KEYBOARD_LL stayed silent (mouse still alive).
+        Assert.Null(dog.Evaluate(30_000, true, 10_000, 29_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
+        var reason = dog.Evaluate(35_000, true, 10_000, 34_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false);
+        Assert.NotNull(reason);
+
+        // Cooldown prevents immediate repeat restart.
+        Assert.Null(dog.Evaluate(40_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, true, false));
+        // After cooldown, a dead hook thread restarts immediately.
+        Assert.NotNull(dog.Evaluate(55_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, false, false));
     }
 
     // ───────── The window ─────────
@@ -336,6 +383,75 @@ public class PreviewTests
             """);
         using (var drawingPane = Open(dxfPath))
             Assert.IsType<DrawingPane>(drawingPane);
+    }
+
+    [AvaloniaFact]
+    public void Shortcuts_page_explains_when_RustyFiles_or_another_previewer_takes_Space()
+    {
+        TestServices.EnsureInitialized("tr");
+        var store = new UserDataStore(Temp("preview-notice-settings"));
+        store.Settings.PreviewWithSpace = true;
+        var issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesDirectLook, NeedsRustyFilesPipe: true);
+        var platform = new SpacePreviewPlatform(() => issue);
+        var loc = AppHost.Get<ILocalizer>();
+
+        using var page = new TriggersPageViewModel(store, loc, platform);
+        Assert.True(page.Flip.HasPreviewNotice);
+        Assert.Equal(loc["triggers.preview_rustyfiles_directlook_and_pipe"], page.Flip.PreviewNotice);
+
+        var window = new Window { Content = new TriggersPage { DataContext = page }, Width = 900, Height = 1600 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var notice = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PreviewNotice");
+            Assert.True(notice.IsVisible);
+            Assert.Equal(loc["triggers.preview_rustyfiles_directlook_and_pipe"], notice.Text);
+
+            // Turning Space preview off hides the notice.
+            page.Flip.PreviewWithSpace = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(page.Flip.HasPreviewNotice);
+            Assert.False(notice.IsVisible);
+
+            // Turning it back on reflects each issue state.
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesDirectLook, NeedsRustyFilesPipe: false);
+            page.Flip.PreviewWithSpace = true;
+            Assert.Equal(loc["triggers.preview_rustyfiles_directlook"], page.Flip.PreviewNotice);
+
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesPipeOff);
+            page.Flip.RefreshPreviewNotice();
+            Assert.Equal(loc["triggers.preview_rustyfiles_pipe"], page.Flip.PreviewNotice);
+
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.OtherPreviewer, Program: "QuickLook");
+            page.Flip.RefreshPreviewNotice();
+            Assert.Equal(loc.Format("triggers.preview_other", "QuickLook"), page.Flip.PreviewNotice);
+
+            issue = null;
+            page.Flip.RefreshPreviewNotice();
+            Assert.False(page.Flip.HasPreviewNotice);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class SpacePreviewPlatform(Func<SpacePreviewIssue?> issue) : IPlatformServices
+    {
+        public SpacePreviewIssue? SpacePreviewIssue => issue();
+        public bool IsFileManagerAt(int x, int y) => false;
+        public string? ProcessNameAt(int x, int y) => null;
+        public IReadOnlyList<string> GetFileManagerSelection() => [];
+        public int SystemDragThreshold => 4;
+        public bool PrefersReducedMotion => false;
+        public void SetStartWithSystem(bool enabled, string executablePath) { }
+        public void SetContextMenu(bool enabled, string executablePath, string label) { }
+        public ModernContextMenuState GetModernContextMenuState(string executablePath) => ModernContextMenuState.Unsupported;
+        public Task<ModernContextMenuResult> SetModernContextMenuAsync(bool enabled, string executablePath) =>
+            Task.FromResult(new ModernContextMenuResult(false));
+        public void RevealInFileManager(string path) { }
+        public void RaiseTopmost(nint windowHandle) { }
     }
 
     /// <summary>

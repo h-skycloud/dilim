@@ -16,7 +16,8 @@ namespace Dilim.Platform.Windows;
 /// <param name="Readable">False when RustyFiles doesn't answer: the setting is off, or it is too old to have it.</param>
 /// <param name="Folder">The folder open in the active tab (its active pane), or null for Home, the Recycle Bin, a tag…</param>
 /// <param name="Selection">The selected items of that pane.</param>
-public sealed record RustyFilesView(bool Readable, string? Folder, IReadOnlyList<string> Selection)
+/// <param name="Cursor">The focused (cursor) item of that pane, even when Escape cleared <paramref name="Selection"/>.</param>
+public sealed record RustyFilesView(bool Readable, string? Folder, IReadOnlyList<string> Selection, string? Cursor = null)
 {
     public static readonly RustyFilesView Unreadable = new(false, null, []);
 }
@@ -42,22 +43,31 @@ public static class RustyFiles
     /// True while Space in RustyFiles opens its own preview (Settings › DirectLook, on unless the user turned it off):
     /// Dilim leaves the key to it then. Read from its settings file, which is small and changes rarely.
     /// </summary>
-    public static bool PreviewsWithSpace()
-    {
-        try
-        {
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rustyfiles", "settings.toml");
-            return !File.Exists(file) || PreviewsWithSpace(File.ReadAllText(file));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
-    }
+    public static bool PreviewsWithSpace() =>
+        ReadSettingsText() is not { } settings || PreviewsWithSpace(settings);
 
     internal static bool PreviewsWithSpace(string settings) =>
         PreviewKeys.DirectLookSetting().Match(settings) is not { Success: true } match
         || match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when RustyFiles' "Let scripts read the open folders" (<c>state_api</c>) setting is on.</summary>
+    internal static bool StateApiEnabled(string settings) =>
+        PreviewKeys.StateApiSetting().Match(settings) is { Success: true } match
+        && match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Contents of RustyFiles' <c>settings.toml</c>, or null when missing or unreadable.</summary>
+    internal static string? ReadSettingsText()
+    {
+        try
+        {
+            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rustyfiles", "settings.toml");
+            return File.Exists(file) ? File.ReadAllText(file) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// RustyFiles' answer waits for its interface thread (at most 2 s on its side); a file manager that takes longer
@@ -166,7 +176,10 @@ public static class RustyFiles
                 foreach (var item in selected.EnumerateArray())
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } file)
                         selection.Add(file);
-            return new RustyFilesView(true, folder, selection);
+            var cursor = tab.TryGetProperty("cursor", out var focused) && focused.ValueKind == JsonValueKind.String && focused.GetString() is { Length: > 0 } current
+                ? current
+                : null;
+            return new RustyFilesView(true, folder, selection, cursor);
         }
         catch (JsonException)
         {

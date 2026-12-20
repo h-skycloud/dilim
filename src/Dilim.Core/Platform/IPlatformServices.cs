@@ -100,8 +100,26 @@ public interface IPlatformServices
     /// <summary>Puts a window above the other normal ones; the window in front keeps the keyboard focus.</summary>
     void RaiseWithoutActivating(nint windowHandle) { }
 
+    /// <summary>Live OS modifier key state when the platform can query it directly (avoids stale hook modifier masks); null to trust the hook mask.</summary>
+    Settings.ModifierKeys? CurrentModifiers => null;
+
+    /// <summary>Milliseconds elapsed since the last OS mouse or keyboard input, when the platform can report it; null otherwise.</summary>
+    long? MillisecondsSinceLastOsInput => null;
+
+    /// <summary>True if any standard (non-modifier) key was pressed since the previous call, when the platform can tell.</summary>
+    bool PollAnyStandardKeyPressed() => false;
+
+    /// <summary>True when the foreground window belongs to a higher-integrity (elevated) process whose input hooks cannot observe.</summary>
+    bool IsForegroundElevated => false;
+
+    /// <summary>True while Dilim itself is sending brief synthetic keystrokes (e.g. reading RustyFiles' desktop selection) that the hook should ignore.</summary>
+    bool IsInjectingInput => false;
+
     /// <summary>The name of a running program that opens its own preview with Space too (QuickLook), or null.</summary>
     string? OtherSpacePreview => null;
+
+    /// <summary>Whether another previewer or a RustyFiles setting currently blocks or competes with Space preview; null when clear.</summary>
+    SpacePreviewIssue? SpacePreviewIssue => null;
 
     /// <summary>The default speakers for 16-bit stereo samples, or null when there are none (or none are supported).</summary>
     IAudioOutput? OpenAudioOutput(int sampleRate) => null;
@@ -158,6 +176,25 @@ public enum ModernContextMenuState
 /// <param name="Cancelled">True when the user declined the administrator prompt.</param>
 /// <param name="Error">Why it failed (English, from the OS), when it failed for another reason.</param>
 public sealed record ModernContextMenuResult(bool Succeeded, bool Cancelled = false, string? Error = null);
+
+/// <summary>Why Space preview in a file manager may not open Dilim right now, for the Shortcuts page.</summary>
+public enum SpacePreviewIssueKind
+{
+    /// <summary>RustyFiles is running with DirectLook on, so Space inside RustyFiles opens DirectLook instead of Dilim.</summary>
+    RustyFilesDirectLook,
+
+    /// <summary>RustyFiles is running with DirectLook off, but its "Let scripts read the open folders" setting is off.</summary>
+    RustyFilesPipeOff,
+
+    /// <summary>Another Space previewer (QuickLook, PowerToys Peek) is running alongside Dilim.</summary>
+    OtherPreviewer,
+}
+
+/// <summary>Status shown under "Preview with Space" on the Shortcuts page when something prevents or competes with it.</summary>
+/// <param name="Kind">What is getting in the way.</param>
+/// <param name="Program">Name of the competing program for <see cref="SpacePreviewIssueKind.OtherPreviewer"/>.</param>
+/// <param name="NeedsRustyFilesPipe">True when <see cref="SpacePreviewIssueKind.RustyFilesDirectLook"/> also has RustyFiles' script pipe off.</param>
+public sealed record SpacePreviewIssue(SpacePreviewIssueKind Kind, string? Program = null, bool NeedsRustyFilesPipe = false);
 
 /// <summary>Fallback used on platforms without an implementation yet. Everything is a no-op.</summary>
 public sealed class NullPlatformServices : IPlatformServices
