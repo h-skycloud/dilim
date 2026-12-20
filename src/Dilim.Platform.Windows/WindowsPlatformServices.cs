@@ -288,6 +288,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
 
     public string? OtherSpacePreview => PreviewKeys.OtherSpacePreviewName();
 
+    public SpacePreviewIssue? SpacePreviewIssue => PreviewKeys.DetectSpacePreviewIssue();
+
     public bool? IsShortcutTakenElsewhere(Core.Settings.ModifierKeys modifiers, string key) => ShortcutProbe.IsTaken(modifiers, key);
 
     public int SystemDragThreshold => Math.Max(2, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDRAG));

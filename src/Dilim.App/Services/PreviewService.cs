@@ -63,7 +63,15 @@ public sealed class PreviewService(IPlatformServices platform, TriggerService tr
                     if (!platform.IsFileListFocused)
                     {
                         if (Trace)
-                            log.LogInformation("Trace: preview Space ignored (file list not focused in {Window})", platform.DescribeForegroundWindow());
+                        {
+                            var window = platform.DescribeForegroundWindow();
+                            var reason = OperatingSystem.IsWindows()
+                                && window.EndsWith("/ " + Dilim.Platform.Windows.RustyFiles.ProcessName, StringComparison.OrdinalIgnoreCase)
+                                && Dilim.Platform.Windows.RustyFiles.PreviewsWithSpace()
+                                ? $"RustyFiles DirectLook handles Space in {window}"
+                                : $"file list not focused in {window}";
+                            log.LogInformation("Trace: preview Space ignored ({Reason})", reason);
+                        }
                         break;
                     }
                     await ShowSelectionAsync(open: true);

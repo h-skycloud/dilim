@@ -42,22 +42,31 @@ public static class RustyFiles
     /// True while Space in RustyFiles opens its own preview (Settings › DirectLook, on unless the user turned it off):
     /// Dilim leaves the key to it then. Read from its settings file, which is small and changes rarely.
     /// </summary>
-    public static bool PreviewsWithSpace()
-    {
-        try
-        {
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rustyfiles", "settings.toml");
-            return !File.Exists(file) || PreviewsWithSpace(File.ReadAllText(file));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
-    }
+    public static bool PreviewsWithSpace() =>
+        ReadSettingsText() is not { } settings || PreviewsWithSpace(settings);
 
     internal static bool PreviewsWithSpace(string settings) =>
         PreviewKeys.DirectLookSetting().Match(settings) is not { Success: true } match
         || match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when RustyFiles' "Let scripts read the open folders" (<c>state_api</c>) setting is on.</summary>
+    internal static bool StateApiEnabled(string settings) =>
+        PreviewKeys.StateApiSetting().Match(settings) is { Success: true } match
+        && match.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Contents of RustyFiles' <c>settings.toml</c>, or null when missing or unreadable.</summary>
+    internal static string? ReadSettingsText()
+    {
+        try
+        {
+            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rustyfiles", "settings.toml");
+            return File.Exists(file) ? File.ReadAllText(file) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// RustyFiles' answer waits for its interface thread (at most 2 s on its side); a file manager that takes longer

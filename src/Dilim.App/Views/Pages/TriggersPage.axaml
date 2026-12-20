@@ -224,6 +224,8 @@
             <TextBlock Classes="caption" Text="{DynamicResource triggers.preview_space_hint}" TextWrapping="Wrap" />
           </StackPanel>
         </DockPanel>
+        <TextBlock x:Name="PreviewNotice" Classes="caption warning" TextWrapping="Wrap"
+                   Text="{Binding PreviewNotice}" IsVisible="{Binding HasPreviewNotice}" />
       </StackPanel>
     </Border>
 

@@ -4,6 +4,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
+using Dilim.Core.Platform;
 
 namespace Dilim.Platform.Windows;
 
@@ -39,14 +40,36 @@ public static partial class PreviewKeys
         caretHwnd != 0 && caretVisible && (activePid == 0 || caretPid == activePid);
 
     /// <summary>The display name of the first running program known to handle Space previews, or null.</summary>
-    internal static string? OtherSpacePreviewName(IEnumerable<string> runningProcesses)
+    internal static string? OtherSpacePreviewName(IEnumerable<string> runningProcesses, bool rustyFilesDirectLookEnabled = true)
     {
         var names = new HashSet<string>(runningProcesses, StringComparer.OrdinalIgnoreCase);
         foreach (var (processName, displayName) in KnownSpacePreviews)
         {
+            if (string.Equals(processName, RustyFiles.PreviewProcessName, StringComparison.OrdinalIgnoreCase) && !rustyFilesDirectLookEnabled)
+                continue;
             if (names.Contains(processName))
                 return displayName;
         }
+        return null;
+    }
+
+    /// <summary>
+    /// Classifies why Space preview in a file manager may not open Dilim right now, for the Shortcuts page.
+    /// </summary>
+    internal static SpacePreviewIssue? DetectSpacePreviewIssue(IEnumerable<string> runningProcesses, string? rustyFilesSettings)
+    {
+        var names = new HashSet<string>(runningProcesses, StringComparer.OrdinalIgnoreCase);
+        if (names.Contains(RustyFiles.ProcessName) || names.Contains(RustyFiles.PreviewProcessName))
+        {
+            var directLookOn = rustyFilesSettings is null || RustyFiles.PreviewsWithSpace(rustyFilesSettings);
+            var pipeOn = rustyFilesSettings is not null && RustyFiles.StateApiEnabled(rustyFilesSettings);
+            if (directLookOn)
+                return new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesDirectLook, NeedsRustyFilesPipe: !pipeOn);
+            if (!pipeOn)
+                return new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesPipeOff);
+        }
+        if (OtherSpacePreviewName(names, rustyFilesDirectLookEnabled: false) is { } other)
+            return new SpacePreviewIssue(SpacePreviewIssueKind.OtherPreviewer, Program: other);
         return null;
     }
 
@@ -120,16 +143,43 @@ public static partial class PreviewKeys
     {
         foreach (var (processName, displayName) in KnownSpacePreviews)
         {
-            var found = System.Diagnostics.Process.GetProcessesByName(processName);
-            foreach (var process in found)
-                process.Dispose();
-            if (found.Length > 0)
-                return displayName;
+            if (!IsProcessRunning(processName))
+                continue;
+            if (string.Equals(processName, RustyFiles.PreviewProcessName, StringComparison.OrdinalIgnoreCase) && !RustyFiles.PreviewsWithSpace())
+                continue;
+            return displayName;
         }
         return null;
+    }
+
+    /// <summary>Whether another Space previewer or a RustyFiles setting currently blocks or competes with Dilim's Space preview.</summary>
+    public static SpacePreviewIssue? DetectSpacePreviewIssue()
+    {
+        var running = new List<string>();
+        if (IsProcessRunning(RustyFiles.ProcessName))
+            running.Add(RustyFiles.ProcessName);
+        foreach (var (processName, _) in KnownSpacePreviews)
+        {
+            if (IsProcessRunning(processName))
+                running.Add(processName);
+        }
+        var hasRustyFiles = running.Contains(RustyFiles.ProcessName) || running.Contains(RustyFiles.PreviewProcessName);
+        return DetectSpacePreviewIssue(running, hasRustyFiles ? RustyFiles.ReadSettingsText() : null);
+    }
+
+    private static bool IsProcessRunning(string processName)
+    {
+        var found = System.Diagnostics.Process.GetProcessesByName(processName);
+        foreach (var process in found)
+            process.Dispose();
+        return found.Length > 0;
     }
 
     /// <summary>"directlook_enabled = false" in RustyFiles' settings file.</summary>
     [GeneratedRegex(@"^\s*directlook_enabled\s*=\s*(true|false)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     internal static partial Regex DirectLookSetting();
+
+    /// <summary>"state_api = true" in RustyFiles' settings file.</summary>
+    [GeneratedRegex(@"^\s*state_api\s*=\s*(true|false)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    internal static partial Regex StateApiSetting();
 }

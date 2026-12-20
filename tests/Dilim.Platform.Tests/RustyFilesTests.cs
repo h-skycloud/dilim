@@ -120,4 +120,13 @@ public sealed class RustyFilesTests
     [InlineData("", true)]
     public void RustyFiles_own_preview_is_read_from_its_settings(string settings, bool expected) =>
         Assert.Equal(expected, RustyFiles.PreviewsWithSpace(settings));
+
+    [Theory]
+    [InlineData("state_api = true", true)]
+    [InlineData("  state_api  =  TRUE", true)]
+    [InlineData("a = 1\nstate_api=false\nb = 2", false)]
+    [InlineData("theme = \"dark\"", false)] // off unless the user turned it on
+    [InlineData("", false)]
+    public void RustyFiles_state_api_is_read_from_its_settings(string settings, bool expected) =>
+        Assert.Equal(expected, RustyFiles.StateApiEnabled(settings));
 }

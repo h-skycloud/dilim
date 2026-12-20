@@ -4,13 +4,19 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Dilim.App.Services;
 using Dilim.App.Services.Triggers;
+using Dilim.App.ViewModels.Pages;
+using Dilim.App.Views.Pages;
 using Dilim.App.Views.Preview;
 using Dilim.Core.Localization;
+using Dilim.Core.Platform;
 using Dilim.Core.Settings;
 
 namespace Dilim.App.Tests;
@@ -336,6 +342,75 @@ public class PreviewTests
             """);
         using (var drawingPane = Open(dxfPath))
             Assert.IsType<DrawingPane>(drawingPane);
+    }
+
+    [AvaloniaFact]
+    public void Shortcuts_page_explains_when_RustyFiles_or_another_previewer_takes_Space()
+    {
+        TestServices.EnsureInitialized("tr");
+        var store = new UserDataStore(Temp("preview-notice-settings"));
+        store.Settings.PreviewWithSpace = true;
+        var issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesDirectLook, NeedsRustyFilesPipe: true);
+        var platform = new SpacePreviewPlatform(() => issue);
+        var loc = AppHost.Get<ILocalizer>();
+
+        using var page = new TriggersPageViewModel(store, loc, platform);
+        Assert.True(page.Flip.HasPreviewNotice);
+        Assert.Equal(loc["triggers.preview_rustyfiles_directlook_and_pipe"], page.Flip.PreviewNotice);
+
+        var window = new Window { Content = new TriggersPage { DataContext = page }, Width = 900, Height = 1600 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var notice = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PreviewNotice");
+            Assert.True(notice.IsVisible);
+            Assert.Equal(loc["triggers.preview_rustyfiles_directlook_and_pipe"], notice.Text);
+
+            // Turning Space preview off hides the notice.
+            page.Flip.PreviewWithSpace = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(page.Flip.HasPreviewNotice);
+            Assert.False(notice.IsVisible);
+
+            // Turning it back on reflects each issue state.
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesDirectLook, NeedsRustyFilesPipe: false);
+            page.Flip.PreviewWithSpace = true;
+            Assert.Equal(loc["triggers.preview_rustyfiles_directlook"], page.Flip.PreviewNotice);
+
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.RustyFilesPipeOff);
+            page.Flip.RefreshPreviewNotice();
+            Assert.Equal(loc["triggers.preview_rustyfiles_pipe"], page.Flip.PreviewNotice);
+
+            issue = new SpacePreviewIssue(SpacePreviewIssueKind.OtherPreviewer, Program: "QuickLook");
+            page.Flip.RefreshPreviewNotice();
+            Assert.Equal(loc.Format("triggers.preview_other", "QuickLook"), page.Flip.PreviewNotice);
+
+            issue = null;
+            page.Flip.RefreshPreviewNotice();
+            Assert.False(page.Flip.HasPreviewNotice);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class SpacePreviewPlatform(Func<SpacePreviewIssue?> issue) : IPlatformServices
+    {
+        public SpacePreviewIssue? SpacePreviewIssue => issue();
+        public bool IsFileManagerAt(int x, int y) => false;
+        public string? ProcessNameAt(int x, int y) => null;
+        public IReadOnlyList<string> GetFileManagerSelection() => [];
+        public int SystemDragThreshold => 4;
+        public bool PrefersReducedMotion => false;
+        public void SetStartWithSystem(bool enabled, string executablePath) { }
+        public void SetContextMenu(bool enabled, string executablePath, string label) { }
+        public ModernContextMenuState GetModernContextMenuState(string executablePath) => ModernContextMenuState.Unsupported;
+        public Task<ModernContextMenuResult> SetModernContextMenuAsync(bool enabled, string executablePath) =>
+            Task.FromResult(new ModernContextMenuResult(false));
+        public void RevealInFileManager(string path) { }
+        public void RaiseTopmost(nint windowHandle) { }
     }
 
     /// <summary>

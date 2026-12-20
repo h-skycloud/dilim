@@ -10,6 +10,24 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.4.2
+
+<!-- update
+level: recommended
+tr: Kısayollar › Hızlı önizleme kartı, RustyFiles DirectLook, kapalı RustyFiles betik izni ya da başka bir Boşluk önizleyici devredeyken açıkça uyarır ve pencereye dönünce durumu yeniler
+tr: RustyFiles’ta DirectLook kapatıldıktan sonra arka planda kalan süreç artık yanlış “iki önizleme birden açılıyor” uyarısı vermez
+en: Shortcuts › Quick preview now warns when RustyFiles DirectLook, a disabled RustyFiles script-pipe setting, or another Space previewer takes Space, and refreshes when returning to Dilim
+en: Turning off DirectLook in RustyFiles no longer triggers a false “two previews open at once” notice if its process is still running
+-->
+
+- **Quick preview conflict status on Shortcuts.** Under **Shortcuts › Quick preview**, Dilim now tells you directly when
+  RustyFiles DirectLook is handling Space, when RustyFiles' *Settings › Advanced › “Let scripts read the open folders”*
+  (`state_api`) setting is off, or when another Space previewer (QuickLook, PowerToys Peek) is running. The status
+  refreshes automatically when Dilim returns to focus.
+- **No false DirectLook warning when disabled.** `OtherSpacePreviewName()` now checks RustyFiles' `directlook_enabled`
+  setting before reporting a lingering `directlook` process as a competing Space previewer, and `DILIM_TRACE_GESTURES=1`
+  now logs explicitly when Space is left to RustyFiles DirectLook.
+
 ## 1.4.1
 
 <!-- update

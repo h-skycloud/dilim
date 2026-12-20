@@ -245,13 +245,15 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
     private readonly UserDataStore _store;
     private readonly ILocalizer _loc;
     private readonly Action _save;
+    private readonly Func<SpacePreviewIssue?>? _previewIssue;
     private readonly bool _loading;
 
-    public FlipOptionsViewModel(UserDataStore store, ILocalizer loc, Action save)
+    public FlipOptionsViewModel(UserDataStore store, ILocalizer loc, Action save, Func<SpacePreviewIssue?>? previewIssue = null)
     {
         _store = store;
         _loc = loc;
         _save = save;
+        _previewIssue = previewIssue;
         _loading = true;
         FlipWithWheel = store.Settings.Donut.FlipWithWheel;
         ShowKeyNumbers = store.Settings.Donut.ShowKeyNumbers;
@@ -260,6 +262,7 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
         OpenAtScreenCenter = store.Settings.Donut.OpenAtScreenCenter;
         PreviewWithSpace = store.Settings.PreviewWithSpace;
         _loading = false;
+        RefreshPreviewNotice();
     }
 
     private DonutSettings Donut => _store.Settings.Donut;
@@ -276,6 +279,11 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
     [ObservableProperty] private bool _openAtScreenCenter;
     [ObservableProperty] private bool _previewWithSpace;
 
+    /// <summary>Warning shown under "Preview with Space" when RustyFiles or another Space previewer gets in the way.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPreviewNotice))] private string? _previewNotice;
+
+    public bool HasPreviewNotice => !string.IsNullOrEmpty(PreviewNotice);
+
     private void Store(Action<DonutSettings> change)
     {
         if (_loading)
@@ -288,7 +296,33 @@ public sealed partial class FlipOptionsViewModel : ObservableObject
     partial void OnDirectionalSelectChanged(bool value) => Store(d => d.DirectionalSelect = value);
     partial void OnTurboChanged(bool value) => Store(d => d.Turbo = value);
     partial void OnOpenAtScreenCenterChanged(bool value) => Store(d => d.OpenAtScreenCenter = value);
-    partial void OnPreviewWithSpaceChanged(bool value) => Store(_ => _store.Settings.PreviewWithSpace = value);
+
+    partial void OnPreviewWithSpaceChanged(bool value)
+    {
+        Store(_ => _store.Settings.PreviewWithSpace = value);
+        RefreshPreviewNotice();
+    }
+
+    /// <summary>Checks again whether RustyFiles or another Space previewer currently blocks or competes with Space preview.</summary>
+    public void RefreshPreviewNotice()
+    {
+        if (!PreviewWithSpace || _previewIssue is null || _previewIssue() is not { } issue)
+        {
+            PreviewNotice = null;
+            return;
+        }
+        var text = FormatPreviewNotice(_loc, issue);
+        PreviewNotice = text.Length > 0 ? text : null;
+    }
+
+    internal static string FormatPreviewNotice(ILocalizer loc, SpacePreviewIssue issue) => issue.Kind switch
+    {
+        SpacePreviewIssueKind.RustyFilesDirectLook when issue.NeedsRustyFilesPipe => loc["triggers.preview_rustyfiles_directlook_and_pipe"],
+        SpacePreviewIssueKind.RustyFilesDirectLook => loc["triggers.preview_rustyfiles_directlook"],
+        SpacePreviewIssueKind.RustyFilesPipeOff => loc["triggers.preview_rustyfiles_pipe"],
+        SpacePreviewIssueKind.OtherPreviewer => loc.Format("triggers.preview_other", issue.Program ?? ""),
+        _ => "",
+    };
 
     /// <summary>The key that flips now ("Tab", "F2"), "Press a key…" while recording, or "—" for none.</summary>
     public string KeyText => IsRecording ? _loc["triggers.recording_key"]
@@ -373,7 +407,7 @@ public sealed partial class TriggersPageViewModel : ObservableObject, IDisposabl
         foreach (var gesture in store.Settings.Triggers)
             Gestures.Add(NewGesture(gesture));
         ExcludedApps = new ExcludedAppsViewModel(store.Settings.ExcludedProcesses, platform, Save);
-        Flip = new FlipOptionsViewModel(store, loc, Save);
+        Flip = new FlipOptionsViewModel(store, loc, Save, platform is not null ? () => platform.SpacePreviewIssue : null);
         CustomActions = new CustomActionsViewModel(store.Settings.CustomActions, loc, Save);
     }
 
@@ -472,5 +506,6 @@ public sealed partial class TriggersPageViewModel : ObservableObject, IDisposabl
         _store.SaveSettings();
         foreach (var gesture in Gestures)
             gesture.RefreshClash();
+        Flip.RefreshPreviewNotice();
     }
 }
