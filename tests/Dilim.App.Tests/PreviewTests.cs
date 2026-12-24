@@ -132,21 +132,39 @@ public class PreviewTests
 
         // Healthy keyboard hook: no restart.
         Assert.Null(dog.Evaluate(15_000, hookThreadAlive: true, hookStartedAt: 10_000, lastHookEventAt: 14_000, lastKeyHookEventAt: 14_000,
-            msSinceLastOsInput: 1_000, anyKeyStruck: true, foregroundElevated: false));
+            msSinceLastOsInput: 1_000, cursorMoved: false, anyKeyStruck: true, foregroundElevated: false));
 
         // Elevated foreground window (UIPI): must not trigger a false restart even if keys were struck.
-        Assert.Null(dog.Evaluate(20_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: true));
-        Assert.Null(dog.Evaluate(25_000, true, 10_000, 14_000, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
+        Assert.Null(dog.Evaluate(20_000, true, 10_000, 14_000, 14_000, 500, false, anyKeyStruck: true, foregroundElevated: true));
+        Assert.Null(dog.Evaluate(25_000, true, 10_000, 14_000, 14_000, 500, false, anyKeyStruck: true, foregroundElevated: false));
 
         // Two consecutive non-elevated intervals where keys were struck while WH_KEYBOARD_LL stayed silent (mouse still alive).
-        Assert.Null(dog.Evaluate(30_000, true, 10_000, 29_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false));
-        var reason = dog.Evaluate(35_000, true, 10_000, 34_500, 14_000, 500, anyKeyStruck: true, foregroundElevated: false);
+        Assert.Null(dog.Evaluate(30_000, true, 10_000, 29_500, 14_000, 500, false, anyKeyStruck: true, foregroundElevated: false));
+        var reason = dog.Evaluate(35_000, true, 10_000, 34_500, 14_000, 500, false, anyKeyStruck: true, foregroundElevated: false);
         Assert.NotNull(reason);
 
         // Cooldown prevents immediate repeat restart.
-        Assert.Null(dog.Evaluate(40_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, true, false));
+        Assert.Null(dog.Evaluate(40_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, false, true, false));
         // After cooldown, a dead hook thread restarts immediately.
-        Assert.NotNull(dog.Evaluate(55_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, false, false));
+        Assert.NotNull(dog.Evaluate(55_000, hookThreadAlive: false, 35_000, 35_000, 35_000, 100, false, false, false));
+    }
+
+    [Fact]
+    public void Hook_health_watchdog_wants_a_moving_cursor_before_it_calls_the_mouse_hook_dead()
+    {
+        // Two-finger scrolling on a precision touchpad: Windows reports input for minutes and shows the hook none of it.
+        var dog = new HookHealthWatchdog();
+        dog.Reset(10_000);
+        for (var now = 15_000; now <= 200_000; now += 5_000)
+            Assert.Null(dog.Evaluate(now, true, 10_000, 14_000, 14_000, 200, cursorMoved: false, anyKeyStruck: false, foregroundElevated: false));
+
+        // The cursor moves now and then between the scrolling, and the hook sees that: healthy as well.
+        for (var now = 205_000; now <= 300_000; now += 5_000)
+            Assert.Null(dog.Evaluate(now, true, 10_000, now - 4_500, 14_000, 200, cursorMoved: true, anyKeyStruck: false, foregroundElevated: false));
+
+        // The cursor moves over two whole intervals and the hook sees nothing: it is gone.
+        Assert.Null(dog.Evaluate(305_000, true, 10_000, 299_000, 14_000, 200, cursorMoved: true, anyKeyStruck: false, foregroundElevated: false));
+        Assert.NotNull(dog.Evaluate(310_000, true, 10_000, 299_000, 14_000, 200, cursorMoved: true, anyKeyStruck: false, foregroundElevated: false));
     }
 
     // ───────── The window ─────────

@@ -86,6 +86,67 @@ public sealed class TriggerServiceLifecycleTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Input_that_arrives_while_the_hook_stops_does_not_end_the_program(bool failsOnce)
+    {
+        // A key or a mouse move between "stop" and the end of the native hook runs in a native callback: an exception
+        // there ends the process. SharpHook's own Dispose closes its event queue first and throws exactly then.
+        var provider = new DelayedProvider { FailStop = failsOnce };
+        var keys = 0;
+        using var service = Create(provider, () => Interlocked.Increment(ref keys));
+        service.Start();
+        Assert.True(SpinWait.SpinUntil(() => provider.Runs == 1 && service.IsRunning, 2000));
+        if (failsOnce)
+        {
+            service.Dispose(); // the native stop fails: the hook goes on running, and so does its input
+            Assert.NotNull(service.Error);
+            Assert.Null(Record.Exception(provider.PressKey));
+            provider.FailStop = false;
+        }
+        var cancellation = TestContext.Current.CancellationToken;
+        var stopping = Task.Factory.StartNew(service.Dispose, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        try
+        {
+            Assert.True(provider.StopRequested.Wait(2000, cancellation));
+            for (var i = 0; i < 20; i++)
+            {
+                Assert.Null(Record.Exception(provider.PressKey));
+                Assert.Null(Record.Exception(() => provider.PostMouse(EventType.MouseMoved, (short)i, 5, EventMask.None)));
+            }
+        }
+        finally
+        {
+            provider.AllowExit.Set();
+            await stopping.WaitAsync(TimeSpan.FromSeconds(3), cancellation);
+        }
+        Assert.False(provider.HasCallback);
+
+        // The next hook works as before.
+        service.Start();
+        Assert.True(SpinWait.SpinUntil(() => provider.Runs == 2, 2000));
+        var before = Volatile.Read(ref keys);
+        provider.PressKey();
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref keys) > before, 2000));
+    }
+
+    [AvaloniaFact]
+    public void Stopping_a_hook_that_has_only_just_started_still_stops_it()
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var provider = new DelayedProvider();
+            provider.AllowExit.Set();
+            var service = Create(provider, () => { });
+            service.Start();
+            service.Dispose(); // the hook's thread may not have reached the native hook yet
+            Assert.Null(service.Error);
+            Assert.False(service.IsRunning);
+            Assert.False(provider.HasCallback);
+        }
+    }
+
     private const EventMask Held = EventMask.LeftCtrl | EventMask.Button1;
 
     [AvaloniaFact]
@@ -242,10 +303,16 @@ public sealed class TriggerServiceLifecycleTests
         public UioHookResult Run()
         {
             StopRequested.Reset();
+            Post(new UioHookEvent { Type = EventType.HookEnabled }); // as the native hook does once it is installed
             Interlocked.Increment(ref _runs);
             StopRequested.Wait();
             AllowExit.Wait();
             return UioHookResult.Success;
+        }
+        private void Post(UioHookEvent e)
+        {
+            lock (_gate)
+                _callback?.Invoke(ref e, _data);
         }
         public UioHookResult RunKeyboard() => Run();
         public UioHookResult RunMouse() => Run();

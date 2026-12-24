@@ -21,6 +21,7 @@ public sealed class TriggerService : IDisposable
     private readonly string _ownProcess = Process.GetCurrentProcess().ProcessName;
     private EventLoopGlobalHook? _hook;
     private Thread? _hookThread;
+    private volatile bool _hookEnabled; // the native hook is installed
     private readonly Func<EventLoopGlobalHook> _createHook;
     private HashSet<string> _excluded = new(StringComparer.OrdinalIgnoreCase);
 
@@ -156,6 +157,7 @@ public sealed class TriggerService : IDisposable
     private long _lastHookEventAt;
     private long _lastKeyHookEventAt;
     private int _restarting;
+    private (int X, int Y)? _checkedCursor; // at the last health check
 
     public void Start()
     {
@@ -177,12 +179,13 @@ public sealed class TriggerService : IDisposable
         try
         {
             // Background threads: a hook that fails to stop can never keep Dilim running after it quits.
+            _hookEnabled = false;
             _hook = _createHook();
             var startedAt = Environment.TickCount64;
             Volatile.Write(ref _hookStartedAt, startedAt);
             Volatile.Write(ref _lastHookEventAt, startedAt);
             Volatile.Write(ref _lastKeyHookEventAt, startedAt);
-            _hook.HookEnabled += (_, _) => { _log.LogInformation("Global input hook started"); NotifyStatus(); };
+            _hook.HookEnabled += (_, _) => { _hookEnabled = true; _log.LogInformation("Global input hook started"); NotifyStatus(); };
             _hook.HookDisabled += (_, _) => { _log.LogInformation("Global input hook stopped"); NotifyStatus(); };
             _hook.MousePressed += (_, e) =>
             {
@@ -254,10 +257,8 @@ public sealed class TriggerService : IDisposable
         catch (Exception ex)
         {
             // e.g. macOS without Accessibility permission. The app keeps working via the drop zone / context menu.
+            Dispose();
             ReportFailure(ex, "Could not start the global input hook");
-            _hook?.Dispose();
-            _hook = null;
-            _hookThread = null;
             NotifyStatus();
         }
     }
@@ -278,6 +279,7 @@ public sealed class TriggerService : IDisposable
             return;
         // Clear any pre-existing key-press bits before the first interval.
         _platform.PollAnyStandardKeyPressed();
+        _checkedCursor = _platform.CursorPosition;
         _health.Reset(Environment.TickCount64);
         _hookWatchdog?.Dispose();
         _hookWatchdog = new Timer(_ => CheckHookHealth(), null, HookHealthWatchdog.CheckIntervalMs, HookHealthWatchdog.CheckIntervalMs);
@@ -289,6 +291,9 @@ public sealed class TriggerService : IDisposable
             return;
         var now = Environment.TickCount64;
         var threadAlive = _hookThread is { IsAlive: true };
+        var cursor = _platform.CursorPosition;
+        var cursorMoved = cursor is not null && _checkedCursor is not null && cursor != _checkedCursor;
+        _checkedCursor = cursor;
         var reason = _health.Evaluate(
             now,
             threadAlive,
@@ -296,6 +301,7 @@ public sealed class TriggerService : IDisposable
             Volatile.Read(ref _lastHookEventAt),
             Volatile.Read(ref _lastKeyHookEventAt),
             _platform.MillisecondsSinceLastOsInput,
+            cursorMoved,
             _platform.PollAnyStandardKeyPressed(),
             _platform.IsForegroundElevated);
         if (reason is null || Interlocked.CompareExchange(ref _restarting, 1, 0) != 0)
@@ -433,33 +439,48 @@ public sealed class TriggerService : IDisposable
         _permissionWatch = null;
         _hookWatchdog?.Dispose();
         _hookWatchdog = null;
+        if (_hook is not { } hook)
+            return;
         try
         {
-            _hook?.Dispose();
+            if (!StopHook(hook))
+            {
+                Error = "The previous global input hook did not finish stopping. Retry after it exits.";
+                _log.LogWarning("Global input hook shutdown timed out; keeping the previous hook to prevent overlap");
+                NotifyStatus();
+                return; // Keep ownership: starting a second native hook would corrupt the first one.
+            }
         }
         catch (HookException ex)
         {
             // Quitting goes on: the hook runs on background threads, which end with the process.
             _log.LogWarning(ex, "Could not stop the global input hook");
-            // SharpHook marks the hook disposed before Stop can throw. Its finalizer must not
-            // dispose the already-completed event queue again; we still own and join its Run thread.
-            if (_hook is { IsDisposed: true } failedHook)
-                GC.SuppressFinalize(failedHook);
             Error = ex.Message;
             NotifyStatus();
-            return; // Keep ownership: starting a second native hook would corrupt the first one.
+            return; // Keep ownership, as above.
         }
-        // Dispose only requests native shutdown. Its Run thread must finish its finally block
-        // before another hook installs the process-wide callback, or the old thread clears it.
-        if (_hookThread is { IsAlive: true } thread && !thread.Join(TimeSpan.FromSeconds(5)))
-        {
-            Error = "The previous global input hook did not finish stopping. Retry after it exits.";
-            _log.LogWarning("Global input hook shutdown timed out; keeping the previous hook to prevent overlap");
-            NotifyStatus();
-            return;
-        }
+        hook.Dispose(); // nothing can call the hook any more: only its event queue is left to close
         _hook = null;
         _hookThread = null;
+    }
+
+    /// <summary>
+    /// Stops the native hook and waits for its thread; false when that takes too long. The hook must not be disposed
+    /// before this: SharpHook's Dispose closes the event queue first and stops the hook afterwards, and a key or a
+    /// mouse move in between throws inside the native callback, which ends the process. Its Run thread must also
+    /// finish its finally block before another hook installs the process-wide callback, or the old thread clears it.
+    /// </summary>
+    private bool StopHook(EventLoopGlobalHook hook)
+    {
+        if (_hookThread is not { IsAlive: true } thread)
+            return true;
+        // A hook that is still being installed can't be told to stop yet.
+        var starting = Stopwatch.StartNew();
+        while (!_hookEnabled && starting.ElapsedMilliseconds < 1000 && !thread.Join(5))
+        {
+        }
+        hook.Stop();
+        return thread.Join(TimeSpan.FromSeconds(5));
     }
 }
 
@@ -502,7 +523,7 @@ internal sealed class HookHealthWatchdog
 
     /// <summary>Returns a short reason to reinstall the hook, or null when the hook looks healthy.</summary>
     public string? Evaluate(long now, bool hookThreadAlive, long hookStartedAt, long lastHookEventAt, long lastKeyHookEventAt,
-        long? msSinceLastOsInput, bool anyKeyStruck, bool foregroundElevated)
+        long? msSinceLastOsInput, bool cursorMoved, bool anyKeyStruck, bool foregroundElevated)
     {
         var prevCheck = _lastCheckAt;
         var prevElevated = _lastCheckWasElevated;
@@ -530,10 +551,12 @@ internal sealed class HookHealthWatchdog
         if (wokeFromSleep && msSinceLastOsInput is <= 10_000 && now - msSinceLastOsInput.Value - baseline > InputSilenceMs)
             return RecordRestart(now, "the process resumed from sleep and missed input");
 
-        if (msSinceLastOsInput is { } age && age < CheckIntervalMs && now - age - baseline > InputSilenceMs)
+        // Recent OS input alone proves nothing: Windows also counts input that no low-level hook is shown, such as
+        // scrolling with two fingers on a precision touchpad. A cursor that moved would have reached the mouse hook.
+        if (cursorMoved && msSinceLastOsInput < CheckIntervalMs && prevCheck > 0 && baseline <= prevCheck)
         {
             if (++_missedInputChecks >= 2)
-                return RecordRestart(now, "OS input arrived without any hook event");
+                return RecordRestart(now, "the cursor moved without any hook event");
         }
         else
         {
