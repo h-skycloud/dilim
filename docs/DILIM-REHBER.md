@@ -66,4 +66,4 @@ Kurulu ayarlar: `%APPDATA%/Dilim`. Motorlar: `%LOCALAPPDATA%/Dilim/engines`. Ta�
 
 Varsayılan özgünleri korumaktır. Önayarda açıkça seçilen silme/arşivleme yalnız tamamen başarılı yerel işten sonra uygulanır. Fotoğraf araçları katmanlı editör değildir; video karartma hareket takip etmez. PDF meta veri temizliği sayfadaki görünen bilgiyi silmez. Birleştirilen videolar 1280×720'ye sığdırılır; tümü sesli veya tümü sessiz olmalıdır.
 
-[Kaynak kodu ve sürümler](https://github.com/h-skycloud/dilim).
+[Kaynak kodu ve sürümler](https://github.com/hgbulut/dilim).

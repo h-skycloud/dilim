@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/h-skycloud/dilim/releases/latest">
+<a href="https://github.com/hgbulut/dilim/releases/latest">
   <img src="docs/media/hero-banner.png" alt="Dilim — 本地开源 Windows 文件转换器、环形菜单与空格快速预览" width="100%" />
 </a>
 
@@ -10,9 +10,9 @@
 
 <p>
   <strong>
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe">下载安装程序 (.exe)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe">下载安装程序 (.exe)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip">下载便携版 (.zip)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip">下载便携版 (.zip)</a>
     &nbsp;·&nbsp;
     <a href="README.md">English README</a>
     &nbsp;·&nbsp;
@@ -27,4 +27,4 @@
 - **内置可视化工具**：图片并排对比、裁剪、标注、人脸/文字打码、PDF 智能压缩与页面整理、音视频剪辑压缩与悬浮文件架。
 - **100% 本地离线开源 (MIT)**：详细功能、格式列表与源码构建指南请参阅 [English README](README.md)。
 
-Repository: https://github.com/h-skycloud/dilim · Website: https://hgkstudio.com.tr/
+Repository: https://github.com/hgbulut/dilim · Website: https://hgkstudio.com.tr/

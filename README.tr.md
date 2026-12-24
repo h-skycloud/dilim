@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/h-skycloud/dilim/releases/latest">
+<a href="https://github.com/hgbulut/dilim/releases/latest">
   <img src="docs/media/hero-banner.png" alt="Dilim — Yerel Dosya Dönüştürücü, Dairesel Menü ve Hızlı Önizleme" width="100%" />
 </a>
 
@@ -9,14 +9,14 @@
 **Dosyalarını doğrudan Windows Gezgini, Masaüstü veya RustyFiles üzerinden dönüştür, önizle, karşılaştır ve düzenle — %100 yerel, buluta yükleme olmadan.**
 
 <p>
-  <a href="https://github.com/h-skycloud/dilim/releases/latest">
-    <img src="https://img.shields.io/github/v/release/h-skycloud/dilim?style=for-the-badge&color=F35B28&label=Son%20S%C3%BCr%C3%BCm" alt="Son sürüm" />
+  <a href="https://github.com/hgbulut/dilim/releases/latest">
+    <img src="https://img.shields.io/github/v/release/hgbulut/dilim?style=for-the-badge&color=F35B28&label=Son%20S%C3%BCr%C3%BCm" alt="Son sürüm" />
   </a>
-  <a href="https://github.com/h-skycloud/dilim/releases">
-    <img src="https://img.shields.io/github/downloads/h-skycloud/dilim/total?style=for-the-badge&color=282B29&label=%C4%B0ndirme" alt="Toplam indirme" />
+  <a href="https://github.com/hgbulut/dilim/releases">
+    <img src="https://img.shields.io/github/downloads/hgbulut/dilim/total?style=for-the-badge&color=282B29&label=%C4%B0ndirme" alt="Toplam indirme" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/h-skycloud/dilim?style=for-the-badge&color=0F7A5A&label=Lisans" alt="MIT Lisansı" />
+    <img src="https://img.shields.io/github/license/hgbulut/dilim?style=for-the-badge&color=0F7A5A&label=Lisans" alt="MIT Lisansı" />
   </a>
   <img src="https://img.shields.io/badge/Windows-x64-282B29?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows x64" />
   <img src="https://img.shields.io/badge/%C3%87evrimd%C4%B1%C5%9F%C4%B1-%25100%20Yerel-F35B28?style=for-the-badge" alt="%100 Yerel ve Çevrimdışı" />
@@ -24,11 +24,11 @@
 
 <p>
   <strong>
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe">Kurulum İndir (.exe)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe">Kurulum İndir (.exe)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip">Taşınabilir Sürüm (.zip)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip">Taşınabilir Sürüm (.zip)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases">Tüm Sürümler</a>
+    <a href="https://github.com/hgbulut/dilim/releases">Tüm Sürümler</a>
     &nbsp;·&nbsp;
     <a href="docs/DILIM-REHBER.md">Kısa Rehber</a>
   </strong>
@@ -129,7 +129,7 @@
 
 ## Kurulum ve Hızlı Başlangıç
 
-1. **[`Dilim-Setup.exe`](https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe)** kurulumunu indirip çalıştır (ayrı `.NET` kurulumu gerekmez) veya **[`Dilim-Portable.zip`](https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip)** arşivini açıp `Dilim Başlat.vbs` dosyasını çalıştır.
+1. **[`Dilim-Setup.exe`](https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe)** kurulumunu indirip çalıştır (ayrı `.NET` kurulumu gerekmez) veya **[`Dilim-Portable.zip`](https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip)** arşivini açıp `Dilim Başlat.vbs` dosyasını çalıştır.
 2. İlk açılışta video/ses için **FFmpeg**, arşivler için **7-Zip** motorlarını seçebilirsin. Motorlar indirildikten sonra tüm işlemler tamamen çevrimdışı çalışır.
 3. Gezgin'de, Masaüstünde veya RustyFiles'ta bir dosya seçip **`Boşluk`** ile önizle ya da **`Ctrl + Alt + Boşluk`** ile dönüştür.
 
