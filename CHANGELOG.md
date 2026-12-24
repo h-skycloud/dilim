@@ -10,12 +10,10 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
-## Unreleased
-
-Rename this heading to the version number when you release it.
+## 1.4.8
 
 <!-- update
-level: recommended
+level: required
 tr: Kendi kendine başvuran özel hazırlanmış bir YAML dosyası artık Dilim'i kapatamaz
 en: A specially made YAML file that refers to itself can no longer close Dilim
 -->
