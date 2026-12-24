@@ -14,7 +14,7 @@
          parameters of a member is fine (CS1573). -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 
-    <Version>1.4.5</Version>
+    <Version>1.4.6</Version>
     <Product>Dilim</Product>
     <Authors>Dilim contributors</Authors>
     <Copyright>Copyright (c) 2026 Dilim contributors</Copyright>
