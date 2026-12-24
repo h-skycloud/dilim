@@ -52,7 +52,7 @@ Ayrıntılı Kando karşılaştırması: [DILIM-KANDO-PLAN.md](DILIM-KANDO-PLAN.
   yapılır; sertifika gelince `release.yml`'a imzalama adımı eklenir.
 - **winget:** Her sürümde `Dilim-<sürüm>-winget-manifests.zip` üretilir; ilk gönderim `microsoft/winget-pkgs`'e senin
   hesabınla açılacak bir PR ister (docs/DILIM-RELEASE.md).
-- **Web sitesi sürüm numarası:** Site kodu senin bilgisayarında; `https://api.github.com/repos/h-skycloud/dilim/releases/latest`
+- **Web sitesi sürüm numarası:** Site kodu senin bilgisayarında; `https://api.github.com/repos/hgbulut/dilim/releases/latest`
   adresinden `tag_name` okuyan küçük bir betikle gösterilebilir. İndirme bağlantısı zaten hep son sürümü verir.
 
 ## İlke

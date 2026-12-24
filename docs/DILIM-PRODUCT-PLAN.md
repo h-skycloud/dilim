@@ -1,6 +1,6 @@
 # Dilim contributors converter product plan
 
-Product: Dilim. The owner selected the final name and a monochrome four-slice icon on 21 October 2026. Repository: https://github.com/h-skycloud/dilim. Personal website navigation and studio branding were removed from the app.
+Product: Dilim. The owner selected the final name and a monochrome four-slice icon on 21 October 2026. Repository: https://github.com/hgbulut/dilim. Personal website navigation and studio branding were removed from the app.
 
 Visual thesis: a calm local desktop workspace with a single orange accent and a recognizable radial action menu.
 Content plan: conversion workspace first, editable presets next, clear results/history, product and source attribution in About and the repository.

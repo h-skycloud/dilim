@@ -1,6 +1,6 @@
 # Contributing to Dilim
 
-Dilim is an open-source file converter. Website: https://github.com/h-skycloud/dilim.
+Dilim is an open-source file converter. Website: https://github.com/hgbulut/dilim.
 
 Use the .NET SDK pinned in global.json and build Dilim.slnx. Internal Dilim.* project identifiers remain for compatibility. Start with README.md and docs/DILIM-RELEASE.md.
 

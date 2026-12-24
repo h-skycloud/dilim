@@ -1,6 +1,6 @@
 # Dilim contributors validation — 21 October 2026
 
-Scope: replace the owner's FileConverter 2.1.0 usage for photos, PDF and video, package an independently branded Windows distribution, preserve open-source attribution. Working name: Dilim. Website: https://github.com/h-skycloud/dilim.
+Scope: replace the owner's FileConverter 2.1.0 usage for photos, PDF and video, package an independently branded Windows distribution, preserve open-source attribution. Working name: Dilim. Website: https://github.com/hgbulut/dilim.
 
 ## Conversion parity
 

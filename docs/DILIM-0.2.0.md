@@ -2,7 +2,7 @@
 
 The maintainer selected **Dilim** as the final product name. The new monochrome four-slice mark was independently redrawn as SVG from the maintainer's supplied reference and rendered into PNG/Windows ICO assets. The main header contains only Dilim. Personal website navigation and studio branding were removed from compiled application resources.
 
-Product, settings/cache paths, IPC, startup/context-menu identity, shortcut, package scripts, documentation and update/issue links use Dilim. Repository: https://github.com/h-skycloud/dilim. Internal namespace/assembly identifiers were still inherited at this version (renamed to `Dilim.*` in 0.3.0); original MIT attribution is preserved.
+Product, settings/cache paths, IPC, startup/context-menu identity, shortcut, package scripts, documentation and update/issue links use Dilim. Repository: https://github.com/hgbulut/dilim. Internal namespace/assembly identifiers were still inherited at this version (renamed to `Dilim.*` in 0.3.0); original MIT attribution is preserved.
 
 Validation on Windows x64:
 

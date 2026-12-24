@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/h-skycloud/dilim/releases/latest">
+<a href="https://github.com/hgbulut/dilim/releases/latest">
   <img src="docs/media/hero-banner.png" alt="Dilim — 로컬 오픈소스 Windows 파일 변환기, 원형 메뉴 및 빠른 미리보기" width="100%" />
 </a>
 
@@ -10,9 +10,9 @@
 
 <p>
   <strong>
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe">설치 파일 다운로드 (.exe)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe">설치 파일 다운로드 (.exe)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip">포터블 다운로드 (.zip)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip">포터블 다운로드 (.zip)</a>
     &nbsp;·&nbsp;
     <a href="README.md">English README</a>
     &nbsp;·&nbsp;
@@ -27,4 +27,4 @@
 - **내장 시각 도구**: 이미지 나란히 비교, 자르기, 주석/모자이크, PDF 용량 줄이기 및 페이지 정리, 동영상·오디오 편집, 플로팅 선반(Shelf).
 - **100% 오프라인 오픈소스 (MIT)**: 전체 기능, 지원 형식 및 빌드 가이드는 [English README](README.md)를 참고하세요.
 
-Repository: https://github.com/h-skycloud/dilim · Website: https://hgkstudio.com.tr/
+Repository: https://github.com/hgbulut/dilim · Website: https://hgkstudio.com.tr/

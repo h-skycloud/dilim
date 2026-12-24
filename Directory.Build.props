@@ -20,7 +20,7 @@
     <Copyright>Copyright (c) 2026 Dilim contributors</Copyright>
 
     <!-- Single source of truth for the GitHub repository (used by the updater and the About page). -->
-    <DilimRepositoryUrl Condition="'$(DilimRepositoryUrl)' == ''">https://github.com/h-skycloud/dilim</DilimRepositoryUrl>
+    <DilimRepositoryUrl Condition="'$(DilimRepositoryUrl)' == ''">https://github.com/hgbulut/dilim</DilimRepositoryUrl>
     <RepositoryUrl>$(DilimRepositoryUrl)</RepositoryUrl>
   </PropertyGroup>
 </Project>

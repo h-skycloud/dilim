@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/h-skycloud/dilim/releases/latest">
+<a href="https://github.com/hgbulut/dilim/releases/latest">
   <img src="docs/media/hero-banner.png" alt="Dilim — Local File Converter, Radial Menu & Quick Preview for Windows" width="100%" />
 </a>
 
@@ -9,14 +9,14 @@
 **Convert, preview, compare and edit files right from File Explorer, Desktop, or RustyFiles — 100% locally, with zero cloud uploads.**
 
 <p>
-  <a href="https://github.com/h-skycloud/dilim/releases/latest">
-    <img src="https://img.shields.io/github/v/release/h-skycloud/dilim?style=for-the-badge&color=F35B28&label=Latest" alt="Latest release" />
+  <a href="https://github.com/hgbulut/dilim/releases/latest">
+    <img src="https://img.shields.io/github/v/release/hgbulut/dilim?style=for-the-badge&color=F35B28&label=Latest" alt="Latest release" />
   </a>
-  <a href="https://github.com/h-skycloud/dilim/releases">
-    <img src="https://img.shields.io/github/downloads/h-skycloud/dilim/total?style=for-the-badge&color=282B29&label=Downloads" alt="Total downloads" />
+  <a href="https://github.com/hgbulut/dilim/releases">
+    <img src="https://img.shields.io/github/downloads/hgbulut/dilim/total?style=for-the-badge&color=282B29&label=Downloads" alt="Total downloads" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/h-skycloud/dilim?style=for-the-badge&color=0F7A5A" alt="MIT License" />
+    <img src="https://img.shields.io/github/license/hgbulut/dilim?style=for-the-badge&color=0F7A5A" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/Windows-x64-282B29?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows x64" />
   <img src="https://img.shields.io/badge/Offline-100%25%20Local-F35B28?style=for-the-badge" alt="100% Local & Offline" />
@@ -24,11 +24,11 @@
 
 <p>
   <strong>
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe">Download Setup (.exe)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe">Download Setup (.exe)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip">Download Portable (.zip)</a>
+    <a href="https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip">Download Portable (.zip)</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/h-skycloud/dilim/releases">All Releases</a>
+    <a href="https://github.com/hgbulut/dilim/releases">All Releases</a>
     &nbsp;·&nbsp;
     <a href="CHANGELOG.md">Changelog</a>
   </strong>
@@ -129,7 +129,7 @@ Available in **9 languages**: English, Türkçe, Español, हिन्दी, �
 
 ## Install & Quick Start
 
-1. Download and run **[`Dilim-Setup.exe`](https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe)** (self-contained — no separate `.NET` runtime needed), or extract **[`Dilim-Portable.zip`](https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip)** and launch `Dilim Başlat.vbs`.
+1. Download and run **[`Dilim-Setup.exe`](https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe)** (self-contained — no separate `.NET` runtime needed), or extract **[`Dilim-Portable.zip`](https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip)** and launch `Dilim Başlat.vbs`.
 2. On first run, optionally pick **FFmpeg** (video/audio) and **7-Zip** (archives). Engines are downloaded once from checksum-verified official releases; afterwards all conversions run completely offline.
 3. Select any file in Explorer, Desktop, or RustyFiles and press **`Space`** to preview or **`Ctrl + Alt + Space`** to slice.
 
@@ -149,7 +149,7 @@ Requires Windows x64, the .NET SDK pinned in `global.json`, Git, and PowerShell 
 ./build/fetch-fonts.ps1
 dotnet build Dilim.slnx
 ./build/fetch-engines.ps1 -Only ffmpeg,7zip
-./build/build-dilim-release.ps1 -RepositoryUrl https://github.com/h-skycloud/dilim
+./build/build-dilim-release.ps1 -RepositoryUrl https://github.com/hgbulut/dilim
 ./build/check-dilim-installer.ps1
 ```
 

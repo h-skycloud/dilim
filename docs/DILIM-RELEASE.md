@@ -1,6 +1,6 @@
 # Dilim release guide
 
-Repository: https://github.com/h-skycloud/dilim . Current version: 1.0.0.
+Repository: https://github.com/hgbulut/dilim . Current version: 1.0.0.
 
 ## Build
 
@@ -8,7 +8,7 @@ Use Windows x64, the SDK in global.json, Git and PowerShell 7.
 
 ```powershell
 ./build/fetch-fonts.ps1
-./build/build-dilim-release.ps1 -RepositoryUrl https://github.com/h-skycloud/dilim
+./build/build-dilim-release.ps1 -RepositoryUrl https://github.com/hgbulut/dilim
 ./build/check-dilim-installer.ps1
 ```
 
@@ -50,9 +50,9 @@ the checksum file and runs it. Portable copies get a link to the release page in
 
 Every release also carries version-less copies, so a website link never has to change:
 
-- Setup: `https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Setup.exe`
-- Portable: `https://github.com/h-skycloud/dilim/releases/latest/download/Dilim-Portable.zip`
-- Release page: `https://github.com/h-skycloud/dilim/releases/latest`
+- Setup: `https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Setup.exe`
+- Portable: `https://github.com/hgbulut/dilim/releases/latest/download/Dilim-Portable.zip`
+- Release page: `https://github.com/hgbulut/dilim/releases/latest`
 
 ### Notes
 
