@@ -188,6 +188,21 @@ public class DataTests(EngineFixture fx) : IClassFixture<EngineFixture>
         Assert.Contains("too many values", error);
     }
 
+    /// <summary>
+    /// YamlDotNet before 18.1.2 overflowed the stack on the first two (GHSA-r5w3-c3gf-w53h), which no program can
+    /// catch: Dilim ended. A failure of this test therefore shows as a crash of the whole test run.
+    /// </summary>
+    [Theory]
+    [InlineData("? &a [*a]\n: x\n")]
+    [InlineData("? &a {k: *a}\n: x\n")]
+    [InlineData("list: &a [*a]\n")]
+    [InlineData("map: &a {k: *a}\n")]
+    public async Task Yaml_that_contains_itself_is_refused(string yaml)
+    {
+        var error = await FailAsync("self.yaml", yaml, "json");
+        Assert.Contains("YAML", error);
+    }
+
     [Fact]
     public async Task Toml_dates_tables_and_arrays_of_tables_become_json_and_yaml()
     {

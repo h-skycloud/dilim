@@ -10,6 +10,19 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## Unreleased
+
+Rename this heading to the version number when you release it.
+
+<!-- update
+level: recommended
+tr: Kendi kendine başvuran özel hazırlanmış bir YAML dosyası artık Dilim'i kapatamaz
+en: A specially made YAML file that refers to itself can no longer close Dilim
+-->
+
+- **A YAML file can no longer close Dilim.** A specially made file that refers to itself ended the program while it was
+  read. Such a file is now refused with a message (YamlDotNet 18.1.2, GHSA-r5w3-c3gf-w53h).
+
 ## 1.4.7
 
 <!-- update
