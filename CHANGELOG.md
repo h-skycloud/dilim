@@ -10,6 +10,18 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.4.6
+
+<!-- update
+level: recommended
+tr: Dilim'in yeni adresi github.com/hgbulut/dilim: güncellemeler, indirmeler ve sorun bildirme artık doğrudan oradan
+en: Dilim's new address is github.com/hgbulut/dilim: updates, downloads and issue reports now go there directly
+-->
+
+- **New address.** Dilim's repository moved to https://github.com/hgbulut/dilim. The update check, the links in the app
+  and its messages use it directly; until this version they reached it through GitHub's redirect from the old address.
+  Nothing else changes: settings, presets and engines stay as they are.
+
 ## 1.4.5
 
 <!-- update
