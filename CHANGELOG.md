@@ -10,6 +10,23 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.4.7
+
+<!-- update
+level: recommended
+tr: Dilim'in arada bir kendiliğinden kapanmasına yol açan hata giderildi
+tr: Fare ve klavye dinleyicisi, ör. dokunmatik yüzeyde iki parmakla kaydırırken artık boşuna yeniden kurulmaz
+en: Fixed a crash that could close Dilim by itself now and then
+en: The mouse and keyboard hook is no longer reinstalled for nothing, e.g. while scrolling with two fingers on a touchpad
+-->
+
+- **No more crash when the input hook stops.** A key press or mouse move that arrived in the moment the global input hook
+  was being stopped ended Dilim: when it reinstalled the hook, and sometimes on quitting. The native hook is now stopped
+  first, and its event queue is closed only after that.
+- **Fewer needless reinstalls.** Dilim took any input Windows reported without a hook event as a sign that Windows had
+  dropped the hook. Windows also counts input that such hooks never see, like two-finger scrolling on a precision
+  touchpad. Dilim now reinstalls the hook only when the cursor moves, or keys are pressed, without the hook noticing.
+
 ## 1.4.6
 
 <!-- update
