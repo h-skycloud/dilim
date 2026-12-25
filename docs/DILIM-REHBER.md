@@ -46,6 +46,16 @@ Kurulu sürümde Gezgin sağ tık → Windows 11'de **Diğer seçenekleri göste
 
 Kes/kırp/birleştir/hız/kare al; PDF böl/sırala/birleştir; fotoğraf not/kırp/karart; dosya kopyala/taşı/raf/paylaş araçları türüne göre görünür. Zamanlar saniye, boyut/konum piksel cinsindendir.
 
+### Ruhsat paftaları
+
+PDF seç → **Ctrl + Alt + T → Ruhsat**. Her sayfa bir pafta olur; Dilim paftanın ne olduğunu yer iminden, dosya adından ya da çizimdeki başlıktan okur.
+
+1. Başvurduğun idarenin (belediyenin) verdiği **proje kodunu** yaz, **disiplini** seç.
+2. Adında kırmızı **?** kalan paftayı seç; türünü ve katını sağdan belirle. Ctrl ya da Shift ile birkaç pafta seçersen seçim hepsine uygulanır.
+3. **PDF/A olarak kaydet**. Dosyalar kaynağın yanındaki **Dilim** klasöründe, proje koduyla açılan yeni klasöre gelir.
+
+Adlar 5.8.2026 tarihli ve 33331 sayılı Resmî Gazete'deki yönetmeliğin 2. ekine göredir, ör. `270123_00_MM_XXXX_PL_MMC_K00_01_000.pdf`. Çizim resme dönüştürülmez: çizgiler ve yazılar olduğu gibi kalır. Yazı tipi PDF'de de Windows'ta da olmayan pafta çevrilmez, nedeni listede yazar. Araç, Dilim Türkçeyken ya da Windows'un bölgesi Türkiye iken görünür.
+
 ## 6. Ön ayarını kaydet
 
 **Önayarlar** bölümünden bir ayar seç/oluştur. Görsel/PDF/video/ses seçeneklerini düzenle → **Kaydet**. Gelişmiş bölümde kesin boyut, 2'nin kuvvetine kare, tempo/perde, VBR ve özel FFmpeg çıktı seçenekleri bulunur.

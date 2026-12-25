@@ -420,7 +420,7 @@ internal static class PdfCompressor
     /// RunLengthDecode (ImageMagick writes pictures with it): a length byte n &lt; 128 copies the next n + 1 bytes, n &gt; 128
     /// repeats the next byte 257 - n times, 128 ends the data.
     /// </summary>
-    private static byte[] UndoRunLength(byte[] data)
+    internal static byte[] UndoRunLength(byte[] data)
     {
         using var output = new MemoryStream(data.Length * 2);
         var i = 0;
@@ -446,7 +446,7 @@ internal static class PdfCompressor
     }
 
     /// <summary>Reverses PNG prediction (/Predictor 10-15): each row starts with its filter type. Null when damaged.</summary>
-    private static byte[]? UndoPngPredictor(byte[] data, int stride, int rows, int bpp)
+    internal static byte[]? UndoPngPredictor(byte[] data, int stride, int rows, int bpp)
     {
         if (data.Length < (long)(stride + 1) * rows)
             return null;

@@ -10,6 +10,23 @@ one-line summaries in the user's language (a line per change; a language without
 - `recommended`: bug fixes. The card shows once per version.
 - `optional`: new features only. No card, the sidebar button only.
 
+## 1.5.0
+
+<!-- update
+level: optional
+tr: Yeni araç, Ruhsat paftaları: PDF'yi paftalara ayırır, her birini PDF/A yapar ve dijital ruhsat projesi yönetmeliğine göre adlandırır. Önizlemede büyük PDF çizimleri çok daha akıcı
+en: New tool, Building permit sheets (Türkiye): splits a PDF into sheets, turns each into PDF/A and names it as the regulation asks. Large PDF drawings are much smoother in the preview
+-->
+
+- **Building permit sheets (Türkiye).** Digital permit projects have to be handed in as PDF/A, one file per sheet, under
+  names of nine codes (regulation of 5 August 2026, Resmî Gazete 33331, in force from 1 September 2027). The new tool
+  makes such files from the PDFs CAD programs export. It reads what a sheet is from its bookmark, its file name or the
+  title in the drawing; what it can't tell is chosen from the regulation's lists, for several sheets at once if you like.
+  Drawings stay vector drawings: a sheet that can't become PDF/A without changing it is left out, and the list says why.
+  The tool shows up when Dilim speaks Turkish or Windows is set to Türkiye.
+- **Full drawings.** Zooming and moving in a large PDF drawing in the preview is up to ten times faster: the page stays
+  loaded instead of being read again for every picture.
+
 ## 1.4.8
 
 <!-- update

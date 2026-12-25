@@ -85,7 +85,7 @@
 | Area | Built-in Tools |
 | :--- | :--- |
 | **Photos & Graphics** | **Compare** (side-by-side, stacked, or layered with synchronized zoom/pan), **Crop**, **Edit**, **Annotate**, **Redact** (auto face/text detection), **Collage**, **Remove background**, **Trace to SVG**, **Metadata** |
-| **PDF** | **Reduce size** (Smart or Flatten, 5 levels, real measured size & quality meter, target-MB fitting), **Organize pages**, **Merge**, **Split**, **Long image**, **DOCX / PPTX / EPUB / Markdown** |
+| **PDF** | **Reduce size** (Smart or Flatten, 5 levels, real measured size & quality meter, target-MB fitting), **Organize pages**, **Merge**, **Split**, **Long image**, **DOCX / PPTX / EPUB / Markdown**, **Building permit sheets** (Türkiye: one PDF/A file per sheet, named as the regulation asks) |
 | **Video & Audio** | H.264 / HEVC / AV1 / VP9 with CRF, FPS, scale, rotation, hardware encoding & custom FFmpeg flags; **Trim**, **Crop**, **Split**, **Join**, **Speed**, **Frames**, **Redact**, **Target-size compress**, **Audio normalize**, **Visualizer**, **Bleep**, independent tempo & pitch |
 | **Workflow & Files** | **Floating Shelf** (persists across restarts), **Watch Folders** (automatic background conversion), **Batch Queue & History**, **Editable Pie Profiles**, **FileConverter XML preset import** |
 

@@ -163,7 +163,7 @@ public sealed partial class RadialViewModel(UserDataStore store, ILocalizer loc,
         var formats = ProfileSelector.DetectFormats(files);
         // Both faces follow the same rule: a slice that can't convert these files is greyed out and says why.
         var tools = Mode == PieMode.Actions ? DilimTools.ActionsWith(store.Settings.CustomActions)
-            : Mode == PieMode.Tools ? DilimTools.For(formats, files.Count) : [];
+            : Mode == PieMode.Tools ? DilimTools.For(formats, files.Count, LocalRules.InTurkey(loc)) : [];
         _transient = tools.ToDictionary(p => p.Id);
         _front = BuildFace(Mode == PieMode.Convert ? profile?.PresetIds ?? [] : tools.Take(6).Select(p => p.Id), formats);
         (_back, _backIds, _formats) = (null, Mode == PieMode.Convert ? [.. profile?.BackPresetIds ?? []] : [.. tools.Skip(6).Select(p => p.Id)], formats);

@@ -116,6 +116,16 @@ public abstract class ToolShell : Window
         set => _scroll.VerticalScrollBarVisibility = value ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 
+    /// <summary>Gives the window this size, or nine tenths of the screen it opened on where that is less.</summary>
+    protected void FitToScreen(double width, double height)
+    {
+        if (Screens.ScreenFromWindow(this) is not { } screen) return;
+        var (area, scaling) = (screen.WorkingArea, screen.Scaling);
+        Width = Math.Min(width, area.Width / scaling * 0.9);
+        Height = Math.Min(height, area.Height / scaling * 0.9);
+        Position = new PixelPoint(area.X + (int)((area.Width - Width * scaling) / 2), area.Y + (int)((area.Height - Height * scaling) / 2));
+    }
+
     /// <summary>Text of the main action ("Merge PDFs").</summary>
     protected string PrimaryText
     {
@@ -138,6 +148,9 @@ public abstract class ToolShell : Window
 
     /// <summary>What the footer says when the tool finished without saving a file ("Copied to the clipboard").</summary>
     protected string? DoneText { get; set; }
+
+    /// <summary>What the footer adds to the number of saved files ("2 sheets could not be converted").</summary>
+    protected string? DoneNote { get; set; }
 
     /// <summary>Does the tool's work. Returns the files it saved.</summary>
     protected abstract Task<IReadOnlyList<string>> RunAsync(IProgress<double> progress, CancellationToken ct);
@@ -174,6 +187,7 @@ public abstract class ToolShell : Window
                 1 => Loc.Format("tool.shell.saved_one", Path.GetFileName(_outputs[0])),
                 _ => Loc.Format("tool.shell.saved_many", _outputs.Count),
             };
+            if (_outputs.Count > 0 && DoneNote is { Length: > 0 } note) _status.Text += " · " + note;
             _show.IsVisible = _outputs.Count > 0;
         }
         catch (OperationCanceledException) { _status.Text = Loc["tool.cancelled"]; }

@@ -42,6 +42,10 @@ internal sealed class Type2Interpreter(CffFont font)
     private double _x;
     private double _y;
     private (double Adx, double Ady, int Base, int Accent)? _seac;
+    private double? _width;
+
+    /// <summary>The advance width of the glyph that was run last, in font units.</summary>
+    public double Width { get; private set; }
 
     /// <summary>Runs a glyph's charstring and returns its contours (seac accents are drawn in place).</summary>
     public List<PathContour> Run(int glyph) => Run(glyph, allowSeac: true);
@@ -58,9 +62,12 @@ internal sealed class Type2Interpreter(CffFont font)
         _widthParsed = _ended = false;
         _x = _y = 0;
         _seac = null;
+        _width = null;
 
         Execute(font.CharStrings[glyph], 0);
         ClosePath();
+        if (allowSeac)
+            Width = _width ?? _private.DefaultWidth;
 
         var contours = _contours;
         if (_seac is { } seac)
@@ -390,10 +397,7 @@ internal sealed class Type2Interpreter(CffFont font)
         Clear();
     }
 
-    /// <summary>
-    /// The first stack-clearing operator may carry the advance width as an extra first argument. It is dropped:
-    /// hmtx holds the same widths.
-    /// </summary>
+    /// <summary>The first stack-clearing operator may carry the advance width as an extra first argument.</summary>
     private void ParseWidth(int expected)
     {
         if (!_widthParsed && _count > expected)
@@ -403,6 +407,7 @@ internal sealed class Type2Interpreter(CffFont font)
 
     private void TakeWidth()
     {
+        _width = _private.NominalWidth + _stack[0];
         Array.Copy(_stack, 1, _stack, 0, _count - 1);
         _count--;
     }

@@ -6,11 +6,17 @@ using System.Text;
 
 namespace Dilim.Engines.Fonts.Cff;
 
-/// <summary>Values from a Private DICT that charstrings need (widths are not: hmtx has them).</summary>
+/// <summary>Values from a Private DICT that charstrings need.</summary>
 internal sealed class CffPrivate
 {
     /// <summary>Local subroutines.</summary>
     public byte[][] Subrs { get; init; } = [];
+
+    /// <summary>The width of glyphs whose charstring gives none.</summary>
+    public double DefaultWidth { get; init; }
+
+    /// <summary>What the widths in charstrings are counted from.</summary>
+    public double NominalWidth { get; init; }
 }
 
 /// <summary>A parsed CFF font (the first font of the table's FontSet).</summary>
@@ -18,9 +24,12 @@ internal sealed class CffFont
 {
     // DICT operators (two-byte operators are 1200 + second byte).
     private const int OpCharset = 15;
+    private const int OpEncoding = 16;
     private const int OpCharStrings = 17;
     private const int OpPrivate = 18;
     private const int OpSubrs = 19;
+    private const int OpDefaultWidth = 20;
+    private const int OpNominalWidth = 21;
     private const int OpCharstringType = 1206;
     private const int OpFontMatrix = 1207;
     private const int OpRos = 1230;
@@ -49,6 +58,12 @@ internal sealed class CffFont
 
     /// <summary>SID (name-keyed) or CID of each glyph; null when the charset is a predefined expert charset.</summary>
     public ushort[]? Charset { get; private init; }
+
+    /// <summary>
+    /// The font's own encoding: the glyph of each character code (0: none). OpenType fonts have a cmap instead; fonts
+    /// inside PDFs use it.
+    /// </summary>
+    public int[] Encoding { get; private init; } = [];
 
     /// <summary>Strings of the String INDEX (SID 391 and up).</summary>
     public string[] Strings { get; private init; } = [];
@@ -125,6 +140,7 @@ internal sealed class CffFont
             matrices = [topMatrix];
         }
 
+        var charset = ReadCharset(data, (int)Number(top, OpCharset, 0), charStrings.Length);
         return new CffFont
         {
             CharStrings = charStrings,
@@ -132,10 +148,55 @@ internal sealed class CffFont
             Privates = privates,
             FontMatrices = matrices,
             IsCid = isCid,
-            Charset = ReadCharset(data, (int)Number(top, OpCharset, 0), charStrings.Length),
-            Strings = [.. strings.Select(s => Encoding.Latin1.GetString(s))],
+            Charset = charset,
+            Encoding = isCid || charset is null ? new int[256] : ReadEncoding(data, (int)Number(top, OpEncoding, 0), charset),
+            Strings = [.. strings.Select(s => System.Text.Encoding.Latin1.GetString(s))],
             _fdSelect = fdSelect,
         };
+    }
+
+    /// <summary>The Encoding: the predefined Standard one (offset 0), or codes per glyph, one by one or in runs.</summary>
+    private static int[] ReadEncoding(byte[] data, int offset, ushort[] charset)
+    {
+        var glyphs = new int[256];
+        if (offset == 0)
+        {
+            for (var glyph = charset.Length - 1; glyph > 0; glyph--)
+                for (var code = 0; code < 256; code++)
+                    if (CffStandardData.StandardEncoding[code] == charset[glyph])
+                        glyphs[code] = glyph;
+            return glyphs;
+        }
+        if (offset == 1 || offset >= data.Length)
+            return glyphs; // the Expert encoding of old fonts with small capitals and old-style figures
+        var r = new BigEndianReader(data, offset);
+        var format = r.U8();
+        int count = r.U8();
+        if ((format & 0x7F) == 0)
+        {
+            for (var glyph = 1; glyph <= count; glyph++)
+                glyphs[r.U8()] = glyph;
+        }
+        else
+        {
+            for (var (run, glyph) = (0, 1); run < count; run++)
+            {
+                int first = r.U8(), left = r.U8();
+                for (var i = 0; i <= left; i++, glyph++)
+                    if (first + i < 256)
+                        glyphs[first + i] = glyph;
+            }
+        }
+        if ((format & 0x80) != 0) // further codes, by the glyph's name
+        {
+            int more = r.U8();
+            for (var i = 0; i < more; i++)
+            {
+                var code = r.U8();
+                glyphs[code] = Math.Max(0, Array.IndexOf(charset, r.U16()));
+            }
+        }
+        return glyphs;
     }
 
     /// <summary>Combines two FontMatrix transforms: <paramref name="first"/> is applied, then <paramref name="then"/>.</summary>
@@ -154,6 +215,8 @@ internal sealed class CffFont
         if (!dict.TryGetValue(OpPrivate, out var entry) || entry.Length < 2)
             return new CffPrivate();
         var size = (int)entry[0];
+        if (size == 0) // nothing to read; the offset may then point just past the end
+            return new CffPrivate();
         var offset = Offset(entry[1], data);
         if (size < 0 || size > data.Length - offset)
             throw new InvalidDataException("The CFF private dictionary lies outside the table.");
@@ -164,7 +227,7 @@ internal sealed class CffFont
             var at = Offset(offset + subrsOffset[0], data);
             subrs = ReadIndex(data, ref at);
         }
-        return new CffPrivate { Subrs = subrs };
+        return new CffPrivate { Subrs = subrs, DefaultWidth = Number(priv, OpDefaultWidth, 0), NominalWidth = Number(priv, OpNominalWidth, 0) };
     }
 
     private static ushort[]? ReadCharset(byte[] data, int offset, int glyphCount)
