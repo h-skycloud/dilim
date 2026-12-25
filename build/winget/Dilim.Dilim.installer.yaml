@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Dilim.Dilim
+PackageVersion: {VERSION}
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: exe
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ExpectedReturnCodes:
+- InstallerReturnCode: 2
+  ReturnResponse: cancelledByUser
+ProductCode: '{70647F27-43AE-40CB-8B5B-647F493B0678}_is1'
+ReleaseDate: {DATE}
+Installers:
+- Architecture: x64
+  Scope: user
+  InstallerUrl: https://github.com/{REPOSITORY}/releases/download/v{VERSION}/Dilim-{VERSION}-win-Setup.exe
+  InstallerSha256: {SHA256}
+  InstallerSwitches:
+    Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+    SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
+    InstallLocation: /DIR="<INSTALLPATH>"
+    Log: /LOG="<LOGPATH>"
+    Custom: /CURRENTUSER
+- Architecture: x64
+  Scope: machine
+  InstallerUrl: https://github.com/{REPOSITORY}/releases/download/v{VERSION}/Dilim-{VERSION}-win-Setup.exe
+  InstallerSha256: {SHA256}
+  InstallerSwitches:
+    Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+    SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
+    InstallLocation: /DIR="<INSTALLPATH>"
+    Log: /LOG="<LOGPATH>"
+    Custom: /ALLUSERS
+  ElevationRequirement: elevatesSelf
+ManifestType: installer
+ManifestVersion: 1.28.0
