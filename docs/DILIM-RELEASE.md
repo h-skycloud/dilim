@@ -64,7 +64,7 @@ installation. Windows x64 is the validated target.
 ## winget
 
 Every release carries `Dilim-<version>-winget-manifests.zip`: the version, installer and locale manifests of
-`Dilim.Dilim`, with the Setup's address and SHA-256 filled in. To publish a version on winget, unzip it and open a pull
+`Dilim.Dilim`, with the Setup's address and SHA-256 filled in. Their templates are in `build/winget`. To publish a version on winget, unzip it and open a pull
 request to `microsoft/winget-pkgs` with the `manifests/d/Dilim/Dilim/<version>` folder, or let wingetcreate do it:
 
 ```
