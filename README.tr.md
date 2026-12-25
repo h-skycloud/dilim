@@ -85,7 +85,7 @@
 | Alan | Dahili Araçlar |
 | :--- | :--- |
 | **Fotoğraf & Grafik** | **Karşılaştır** (yan yana, üst üste veya katmanlı eşzamanlı yakınlaştırma), **Kırp**, **Düzenle**, **İşaretle**, **Gizle** (otomatik yüz/metin algılama), **Kolaj**, **Arka planı kaldır**, **SVG'ye dönüştür**, **Üstveri** |
-| **PDF** | **Boyut küçült** (Akıllı veya Düzleştir, 5 seviye, gerçek ölçülmüş boyut ve kalite çubuğu, hedef MB ayarı), **Sayfaları düzenle**, **Birleştir**, **Böl**, **Uzun görsel**, **DOCX / PPTX / EPUB / Markdown** |
+| **PDF** | **Boyut küçült** (Akıllı veya Düzleştir, 5 seviye, gerçek ölçülmüş boyut ve kalite çubuğu, hedef MB ayarı), **Sayfaları düzenle**, **Birleştir**, **Böl**, **Uzun görsel**, **DOCX / PPTX / EPUB / Markdown**, **Ruhsat paftaları** (her pafta ayrı PDF/A dosyası, adı yönetmeliğe göre) |
 | **Video & Ses** | H.264 / HEVC / AV1 / VP9, CRF, FPS, ölçekleme, döndürme, donanım kodlama ve özel FFmpeg parametreleri; **Kırp**, **Kes**, **Böl**, **Birleştir**, **Hız**, **Kare çıkar**, **Hedef boyut sıkıştırma**, **Ses dengeleme**, **Görselleştirici**, **Sansür (bip)** |
 | **İş Akışı & Dosyalar** | **Raf** (yeniden başlatmadan sonra da dosya bağlantılarını korur), **İzlenen Klasörler** (otomatik dönüştürme), **Toplu Kuyruk & Geçmiş**, **Düzenlenebilir Pie Profilleri**, **FileConverter XML ön ayar içe aktarma** |
 

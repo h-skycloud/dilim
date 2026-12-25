@@ -29,8 +29,8 @@ public sealed class PresetAvailability(ConverterCatalog catalog, ILocalizer loc,
                     return null;
                 if (DilimTools.Actions.Contains(tool))
                     return tool == "share" && !OperatingSystem.IsWindows() ? loc["tool.error.windows"] : null;
-                if (!DilimTools.For(formats, 1).Any(p => p.ToolId == tool)
-                    && !DilimTools.For(formats, 2).Any(p => p.ToolId == tool)) return loc["error.unsupported_source"];
+                if (!DilimTools.For(formats, 1, inTurkey: true).Any(p => p.ToolId == tool)
+                    && !DilimTools.For(formats, 2, inTurkey: true).Any(p => p.ToolId == tool)) return loc["error.unsupported_source"];
                 var normalId = tool switch { "cropImage" => "tool-crop", "createPDF" => "to-pdf", "mergePDF" => "merge-pdf", "splitPDF" => "pdf-split", "extractArchive" => "extract", _ => null };
                 if (normalId is not null && BuiltInData.CreatePresets().FirstOrDefault(p => p.Id == normalId) is { } normal)
                     return Check(normal, formats);

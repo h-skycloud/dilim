@@ -6,7 +6,7 @@ namespace Dilim.Core.Presets;
 public static class DilimTools
 {
     public static readonly string[] Actions = ["share", "float", "copy", "move", "copyPath", "terminal", "preview"];
-    public static readonly string[] All = ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "normalizeAudio", "muteVideo", "trimVideo", "splitPDF", "organizePDF", "extractArchive", "createPDF", "mergePDF", "cropVideo", "changeVideoSpeed", "joinVideos", "videoSnapshots", "splitVideo", "audioToVideo", "trimAudio", "audioChannels", "createCollage", "redactImage", "redactVideo", "redactAudio", "compareImages"];
+    public static readonly string[] All = ["compress", "removeMetadata", "editImage", "annotateImage", "frameImage", "cropImage", "normalizeAudio", "muteVideo", "trimVideo", "splitPDF", "organizePDF", "extractArchive", "createPDF", "mergePDF", "cropVideo", "changeVideoSpeed", "joinVideos", "videoSnapshots", "splitVideo", "audioToVideo", "trimAudio", "audioChannels", "createCollage", "redactImage", "redactVideo", "redactAudio", "compareImages", "permitSheets"];
 
     public static bool NeedsMediaEngine(string id, IReadOnlyList<FileFormat> formats) =>
         formats.Any(f => f.Category is FormatCategory.Video or FormatCategory.Audio) && !Actions.Contains(id);
@@ -33,7 +33,8 @@ public static class DilimTools
 
     private const string SameTarget = BuiltInData.SameAsSource;
 
-    public static IReadOnlyList<Preset> For(IReadOnlyList<FileFormat> formats, int count)
+    /// <param name="inTurkey">Whether to offer tools that follow Turkish rules (sheets of building permit projects).</param>
+    public static IReadOnlyList<Preset> For(IReadOnlyList<FileFormat> formats, int count, bool inTurkey = false)
     {
         if (formats.Count == 0 || count == 0) return [];
         var categories = formats.Select(f => f.Category).Distinct().ToArray();
@@ -54,6 +55,8 @@ public static class DilimTools
             FormatCategory.Document or FormatCategory.Presentation or FormatCategory.Spreadsheet => ["createPDF"],
             _ => [],
         };
+        if (inTurkey && categories[0] == FormatCategory.Pdf)
+            ids = [.. ids, "permitSheets"];
         return ids.Select(Make).ToArray();
     }
 }

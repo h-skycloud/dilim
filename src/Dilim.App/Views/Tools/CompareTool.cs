@@ -86,7 +86,7 @@ public sealed class CompareTool : ToolShell
         Status = files.Count < 2 ? loc["tool.order.need_two"] : loc["tool.compare.loading"];
 
         KeyDown += OnKey;
-        Opened += (_, _) => FitToScreen();
+        Opened += (_, _) => FitToScreen(1600, double.PositiveInfinity); // pictures want room
         _ = LoadAsync();
     }
 
@@ -466,18 +466,6 @@ public sealed class CompareTool : ToolShell
         }
         ShowZoom();
         e.Handled = true;
-    }
-
-    /// <summary>Most of the screen the window opened on: pictures want room.</summary>
-    private void FitToScreen()
-    {
-        if (Screens.ScreenFromWindow(this) is not { } screen)
-            return;
-        var area = screen.WorkingArea;
-        var scaling = screen.Scaling;
-        Width = Math.Min(1600, area.Width / scaling * 0.9);
-        Height = area.Height / scaling * 0.9;
-        Position = new PixelPoint(area.X + (int)((area.Width - Width * scaling) / 2), area.Y + (int)((area.Height - Height * scaling) / 2));
     }
 
     /// <summary>Saves what the pictures show (not the layer list) as a PNG next to the first picture.</summary>
