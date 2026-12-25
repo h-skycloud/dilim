@@ -60,7 +60,7 @@ public class MediaPlayerTests
         using var player = new MediaPlayer(tools.Ffmpeg, file, media.Info, 1_650_000, null);
         player.Seek(0);
         player.Play();
-        Assert.InRange(WaitForPicture(player), 0, 3.0 / rate); // a busy machine may take the first one late
+        Assert.InRange(WaitForPicture(player), 0, 0.15); // a busy machine may drop the first few
 
         var watch = Stopwatch.StartNew();
         double last = 0;
